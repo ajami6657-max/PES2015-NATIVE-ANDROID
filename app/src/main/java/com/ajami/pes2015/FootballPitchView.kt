@@ -15,10 +15,12 @@ import kotlin.math.sqrt
 
 class FootballPitchView(context: Context) : GLSurfaceView(context) {
     private val pitchRenderer = PitchRenderer()
+    var onGoalScored: (() -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
         setRenderer(pitchRenderer)
+        pitchRenderer.goalListener = { post { onGoalScored?.invoke() } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -61,6 +63,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var ballVy = 0f
     @Volatile private var shootRequested = false
     @Volatile private var passRequested = false
+    @Volatile var goalListener: (() -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
@@ -120,8 +123,16 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         } else {
             ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
             ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
-            ballVx *= 0.985f
-            ballVy *= 0.985f
+            if (ballX >= 0.90f && kotlin.math.abs(ballY) <= 0.20f) {
+                ballVx = 0f
+                ballVy = 0f
+                ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
+                ballY = playerY
+                goalListener?.invoke()
+            } else {
+                ballVx *= 0.985f
+                ballVy *= 0.985f
+            }
         }
         frame += 0.035f
 

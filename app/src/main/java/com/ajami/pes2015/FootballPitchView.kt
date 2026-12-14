@@ -15,12 +15,12 @@ import kotlin.math.sqrt
 
 class FootballPitchView(context: Context) : GLSurfaceView(context) {
     private val pitchRenderer = PitchRenderer()
-    var onGoalScored: (() -> Unit)? = null
+    var onGoalScored: ((Boolean) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
         setRenderer(pitchRenderer)
-        pitchRenderer.goalListener = { post { onGoalScored?.invoke() } }
+        pitchRenderer.goalListener = { playerScored -> post { onGoalScored?.invoke(playerScored) } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -72,7 +72,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var shootRequested = false
     @Volatile private var passRequested = false
     @Volatile private var resetRequested = false
-    @Volatile var goalListener: (() -> Unit)? = null
+    @Volatile var goalListener: ((Boolean) -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
@@ -224,6 +224,13 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballY = defenderYs[carrier]
             ballVx = 0f
             ballVy = 0f
+            // The opponent takes a shot when approaching the user's penalty area.
+            if (defenderXs[carrier] <= -0.66f) {
+                ballOwner = -2
+                passTarget = -1
+                ballVx = -0.041f
+                ballVy = -ballY * 0.018f
+            }
             val tackleDx = playerX - defenderXs[carrier]
             val tackleDy = playerY - defenderYs[carrier]
             if (tackleDx * tackleDx + tackleDy * tackleDy < 0.012f) {
@@ -269,8 +276,9 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
             val insideGoalMouth = kotlin.math.abs(ballY) <= 0.20f
             if (insideGoalMouth && (ballX >= 0.90f || ballX <= -0.90f)) {
+                val playerScored = ballX >= 0.90f
                 resetPositions()
-                goalListener?.invoke()
+                goalListener?.invoke(playerScored)
             } else {
                 // A pass becomes controlled possession when it reaches its intended receiver.
                 if (passTarget >= 0) {

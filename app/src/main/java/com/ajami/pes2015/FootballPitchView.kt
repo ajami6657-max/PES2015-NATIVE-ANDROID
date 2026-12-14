@@ -58,6 +58,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var playerX = -0.12f
     private var playerY = 0f
     private var frame = 0f
+    private val defenderXs = FloatArray(5) { 0.40f }
+    private val defenderYs = FloatArray(5) { -0.62f + it * 0.31f }
     private var ballX = -0.015f
     private var ballY = 0f
     private var ballVx = 0f
@@ -79,6 +81,10 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private fun resetPositions() {
         playerX = -0.12f
         playerY = 0f
+        for (i in 0 until 5) {
+            defenderXs[i] = 0.40f + 0.08f * sin(frame + i)
+            defenderYs[i] = -0.62f + i * 0.31f
+        }
         ballX = playerX + 0.105f
         ballY = playerY
         ballVx = 0f
@@ -125,6 +131,14 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
         playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
+        // Lightweight opponent AI: defenders shift toward the ball while preserving their lanes.
+        for (i in 0 until 5) {
+            val homeY = -0.62f + i * 0.31f
+            val targetX = (ballX + 0.10f).coerceIn(0.24f, 0.72f)
+            val targetY = (homeY * 0.38f + ballY * 0.62f).coerceIn(-0.78f, 0.78f)
+            defenderXs[i] += (targetX - defenderXs[i]) * 0.012f
+            defenderYs[i] += (targetY - defenderYs[i]) * 0.018f
+        }
         val aimLength = sqrt(inputX * inputX + inputY * inputY)
         val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
         val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
@@ -144,8 +158,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         } else {
             // Opponents can block a moving ball and deflect it back into play.
             for (i in 0 until 5) {
-                val defenderX = 0.40f + 0.08f * sin(frame + i)
-                val defenderY = -0.62f + i * 0.31f
+                val defenderX = defenderXs[i]
+                val defenderY = defenderYs[i]
                 val dx = ballX - defenderX
                 val dy = ballY - defenderY
                 if (dx * dx + dy * dy < 0.0065f) {
@@ -197,8 +211,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
 
         for (i in 0 until 5) {
-            val y = -0.62f + i * 0.31f
-            circle(0.40f + 0.08f * sin(frame + i), y, 0.047f, 0.92f, 0.16f, 0.12f, true)
+            circle(defenderXs[i], defenderYs[i], 0.047f, 0.92f, 0.16f, 0.12f, true)
         }
         val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
         circle(0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)

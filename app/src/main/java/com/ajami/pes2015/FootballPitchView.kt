@@ -18,6 +18,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     var onGoalScored: ((Boolean) -> Unit)? = null
     var onOffsideDetected: (() -> Unit)? = null
     var onFoulDetected: ((Boolean) -> Unit)? = null
+    var onCardIssued: ((Boolean) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -25,6 +26,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
         pitchRenderer.goalListener = { playerScored -> post { onGoalScored?.invoke(playerScored) } }
         pitchRenderer.offsideListener = { post { onOffsideDetected?.invoke() } }
         pitchRenderer.foulListener = { penalty -> post { onFoulDetected?.invoke(penalty) } }
+        pitchRenderer.cardListener = { red -> post { onCardIssued?.invoke(red) } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -68,6 +70,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var rightKeeperY = 0f
     private val defenderXs = FloatArray(5) { 0.40f }
     private val defenderYs = FloatArray(5) { -0.62f + it * 0.31f }
+    private val defenderFouls = IntArray(5)
+    private val defenderSentOff = BooleanArray(5)
     private var ballX = -0.015f
     private var ballY = 0f
     private var ballVx = 0f
@@ -90,6 +94,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
     @Volatile var offsideListener: (() -> Unit)? = null
     @Volatile var foulListener: ((Boolean) -> Unit)? = null
+    @Volatile var cardListener: ((Boolean) -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
@@ -270,7 +275,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     ballVy = 0f
                     lastTouchByPlayer = true
                     foulCooldownFrames = 180
-                    foulListener?.invoke(penalty)
+                    defenderFouls[pressingDefender] += 1\n                    val redCard = defenderFouls[pressingDefender] >= 2\n                    if (redCard) defenderSentOff[pressingDefender] = true\n                    cardListener?.invoke(redCard)\n                    foulListener?.invoke(penalty)
                 } else {
                     ballOwner = -3
                     lastTouchByPlayer = false

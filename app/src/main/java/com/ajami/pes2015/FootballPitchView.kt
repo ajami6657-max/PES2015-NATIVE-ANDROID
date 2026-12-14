@@ -66,6 +66,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var ballVy = 0f
     // -1: user-controlled player, 0..3: teammate, -2: loose ball.
     private var ballOwner = -1
+    // Stable index of the defender carrying the ball; -1 when none.
+    private var opponentOwner = -1
     private var passTarget = -1
     private val teammateXs = floatArrayOf(-0.48f, -0.48f, -0.05f, -0.05f)
     private val teammateYs = floatArrayOf(-0.55f, 0.55f, -0.55f, 0.55f)
@@ -95,6 +97,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         ballVx = 0f
         ballVy = 0f
         ballOwner = -1
+        opponentOwner = -1
         passTarget = -1
         teammateXs[0] = -0.48f; teammateYs[0] = -0.55f
         teammateXs[1] = -0.48f; teammateYs[1] = 0.55f
@@ -164,6 +167,27 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             defenderXs[i] += (targetX - defenderXs[i]) * 0.012f
             defenderYs[i] += (targetY - defenderYs[i]) * 0.018f
         }
+        // Defenders can tackle a player or teammate who is holding the ball.
+        if (ballOwner == -1 || ballOwner >= 0) {
+            val ownerX = if (ballOwner == -1) playerX else teammateXs[ballOwner]
+            val ownerY = if (ballOwner == -1) playerY else teammateYs[ballOwner]
+            var pressingDefender = -1
+            var closestPressure = 0.0064f
+            for (i in 0 until 5) {
+                val dx = defenderXs[i] - ownerX
+                val dy = defenderYs[i] - ownerY
+                val distance = dx * dx + dy * dy
+                if (distance < closestPressure) {
+                    closestPressure = distance
+                    pressingDefender = i
+                }
+            }
+            if (pressingDefender >= 0) {
+                ballOwner = -3
+                opponentOwner = pressingDefender
+                passTarget = -1
+            }
+        }
         val aimLength = sqrt(inputX * inputX + inputY * inputY)
         val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
         val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
@@ -212,12 +236,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballVx = 0f
             ballVy = 0f
         } else if (ballOwner == -3) {
-            // An opponent carries the ball toward the user's goal.
-            val carrier = (0 until 5).minByOrNull { i ->
-                val dx = defenderXs[i] - ballX
-                val dy = defenderYs[i] - ballY
-                dx * dx + dy * dy
-            } ?: 0
+            // Keep the same defender as carrier instead of recalculating it every frame.
+            val carrier = opponentOwner.coerceIn(0, 4)
             defenderXs[carrier] = (defenderXs[carrier] - 0.0015f).coerceAtLeast(-0.72f)
             defenderYs[carrier] += (0f - defenderYs[carrier]) * 0.0015f
             ballX = defenderXs[carrier] - 0.075f
@@ -235,6 +255,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             val tackleDy = playerY - defenderYs[carrier]
             if (tackleDx * tackleDx + tackleDy * tackleDy < 0.012f) {
                 ballOwner = -1
+                opponentOwner = -1
                 passTarget = -1
                 ballX = playerX + 0.105f
                 ballY = playerY
@@ -254,6 +275,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     // A defender controls a slow intercepted ball.
                     if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.022f) {
                         ballOwner = -3
+                        opponentOwner = i
                         passTarget = -1
                         ballVx = 0f
                         ballVy = 0f
@@ -286,6 +308,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     val dy = ballY - teammateYs[passTarget]
                     if (dx * dx + dy * dy < 0.012f) {
                         ballOwner = passTarget
+                        opponentOwner = -1
                         passTarget = -1
                         ballVx = 0f
                         ballVy = 0f
@@ -297,6 +320,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     val playerDy = ballY - playerY
                     if (playerDx * playerDx + playerDy * playerDy < 0.010f) {
                         ballOwner = -1
+                        opponentOwner = -1
                         passTarget = -1
                         ballVx = 0f
                         ballVy = 0f

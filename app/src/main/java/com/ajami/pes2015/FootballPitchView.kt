@@ -656,22 +656,25 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         val r = if (home) 0.12f else 0.78f
         val g = if (home) 0.40f else 0.16f
         val b = if (home) 0.82f else 0.12f
-        val wave = sin(time * 2.8f) * 0.018f
-        // Assistant coach in team tracksuit, gesturing toward the pitch.
+        val gesture = sin(time * 2.8f) * 0.018f
         rect(x - 0.020f, y - 0.078f, x - 0.003f, y - 0.025f, 0.12f, 0.13f, 0.15f)
         rect(x + 0.003f, y - 0.078f, x + 0.020f, y - 0.025f, 0.12f, 0.13f, 0.15f)
         rect(x - 0.036f, y - 0.025f, x + 0.036f, y + 0.060f, r, g, b)
         circle(x, y + 0.105f, 0.030f, 0.70f, 0.46f, 0.33f, true)
         rect(x - 0.030f, y + 0.119f, x + 0.030f, y + 0.137f, 0.10f, 0.065f, 0.04f)
-        line(x - 0.032f, y + 0.04f, x - 0.060f, y + 0.005f, x - 0.078f, y + 0.025f + wave)
-        line(x + 0.032f, y + 0.04f, x + 0.060f, y + 0.005f, x + 0.078f, y + 0.025f - wave)
+        // Clipboard held in one hand; the free hand signals instructions.
+        rect(x + 0.045f, y + 0.005f, x + 0.082f, y + 0.055f, 0.12f, 0.14f, 0.16f)
+        line(x + 0.052f, y + 0.044f, x + 0.075f, y + 0.044f)
+        line(x + 0.052f, y + 0.032f, x + 0.075f, y + 0.032f)
+        line(x - 0.032f, y + 0.04f, x - 0.060f, y + 0.005f, x - 0.078f, y + 0.025f + gesture)
     }
 
     private fun drawCoach(x: Float, y: Float, home: Boolean, time: Float) {
         val teamR = if (home) 0.08f else 0.72f
         val teamG = if (home) 0.34f else 0.12f
         val teamB = if (home) 0.88f else 0.10f
-        val gesture = sin(time * 2.2f + if (home) 0f else 1.4f) * 0.025f
+        val phase = (time * 0.55f).toInt() % 3
+        val motion = sin(time * 2.2f + if (home) 0f else 1.4f) * 0.025f
         rect(x - 0.025f, y - 0.085f, x - 0.004f, y - 0.025f, 0.10f, 0.12f, 0.16f)
         rect(x + 0.004f, y - 0.085f, x + 0.025f, y - 0.025f, 0.10f, 0.12f, 0.16f)
         rect(x - 0.033f, y - 0.092f, x - 0.002f, y - 0.078f, 0.025f, 0.025f, 0.03f)
@@ -681,8 +684,21 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         circle(x, y + 0.125f, 0.034f, 0.72f, 0.48f, 0.34f, true)
         rect(x - 0.034f, y + 0.139f, x + 0.034f, y + 0.16f, 0.12f, 0.075f, 0.045f)
         line(x - 0.018f, y + 0.065f, x, y + 0.025f, x + 0.018f, y + 0.065f)
-        line(x - 0.04f, y + 0.05f, x - 0.075f, y + 0.015f, x - 0.10f, y + 0.045f + gesture)
-        line(x + 0.04f, y + 0.05f, x + 0.075f, y + 0.015f, x + 0.10f, y + 0.045f - gesture)
+        // Rotate between pointing, applauding and calling instructions.
+        when (phase) {
+            0 -> {
+                line(x - 0.04f, y + 0.05f, x - 0.075f, y + 0.015f, x - 0.10f, y + 0.045f + motion)
+                line(x + 0.04f, y + 0.05f, x + 0.075f, y + 0.015f, x + 0.10f, y + 0.045f - motion)
+            }
+            1 -> {
+                line(x - 0.04f, y + 0.05f, x - 0.055f, y + 0.105f, x - 0.012f, y + 0.115f)
+                line(x + 0.04f, y + 0.05f, x + 0.055f, y + 0.105f, x + 0.012f, y + 0.115f)
+            }
+            else -> {
+                line(x - 0.04f, y + 0.05f, x - 0.075f, y + 0.12f, x - 0.085f, y + 0.18f + motion)
+                line(x + 0.04f, y + 0.05f, x + 0.075f, y + 0.015f, x + 0.10f, y + 0.035f)
+            }
+        }
         rect(x + 0.105f, y - 0.005f, x + 0.145f, y + 0.035f, 0.08f, 0.09f, 0.11f)
         line(x + 0.11f, y + 0.028f, x + 0.14f, y + 0.028f)
     }

@@ -571,9 +571,15 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         rectOutline(-0.91f, -0.22f, -0.82f, 0.22f)
         rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
 
-        // Touchline managers: animated sideline figures (2D prototype placeholders).
+        // Technical areas, benches and coaching staff on both touchlines.
+        rect(-0.84f, -0.985f, -0.42f, -0.965f, 0.10f, 0.11f, 0.12f)
+        rect(0.42f, -0.985f, 0.84f, -0.965f, 0.10f, 0.11f, 0.12f)
+        line(-0.84f, -0.91f, -0.84f, -0.99f, -0.42f, -0.99f, -0.42f, -0.91f)
+        line(0.42f, -0.91f, 0.42f, -0.99f, 0.84f, -0.99f, 0.84f, -0.91f)
         drawCoach(-0.66f, -0.955f, true, frame)
         drawCoach(0.66f, -0.955f, false, frame)
+        drawAssistant(-0.79f, -0.955f, true, frame + 1.7f)
+        drawAssistant(0.79f, -0.955f, false, frame + 1.7f)
 
         for (i in 0 until 5) {
             if (defenderSentOff[i]) continue
@@ -645,6 +651,21 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         }
     }
 
+
+    private fun drawAssistant(x: Float, y: Float, home: Boolean, time: Float) {
+        val r = if (home) 0.12f else 0.78f
+        val g = if (home) 0.40f else 0.16f
+        val b = if (home) 0.82f else 0.12f
+        val wave = sin(time * 2.8f) * 0.018f
+        // Assistant coach in team tracksuit, gesturing toward the pitch.
+        rect(x - 0.020f, y - 0.078f, x - 0.003f, y - 0.025f, 0.12f, 0.13f, 0.15f)
+        rect(x + 0.003f, y - 0.078f, x + 0.020f, y - 0.025f, 0.12f, 0.13f, 0.15f)
+        rect(x - 0.036f, y - 0.025f, x + 0.036f, y + 0.060f, r, g, b)
+        circle(x, y + 0.105f, 0.030f, 0.70f, 0.46f, 0.33f, true)
+        rect(x - 0.030f, y + 0.119f, x + 0.030f, y + 0.137f, 0.10f, 0.065f, 0.04f)
+        line(x - 0.032f, y + 0.04f, x - 0.060f, y + 0.005f, x - 0.078f, y + 0.025f + wave)
+        line(x + 0.032f, y + 0.04f, x + 0.060f, y + 0.005f, x + 0.078f, y + 0.025f - wave)
+    }
 
     private fun drawCoach(x: Float, y: Float, home: Boolean, time: Float) {
         val teamR = if (home) 0.08f else 0.72f

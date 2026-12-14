@@ -16,11 +16,13 @@ import kotlin.math.sqrt
 class FootballPitchView(context: Context) : GLSurfaceView(context) {
     private val pitchRenderer = PitchRenderer()
     var onGoalScored: ((Boolean) -> Unit)? = null
+    var onOffsideDetected: (() -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
         setRenderer(pitchRenderer)
         pitchRenderer.goalListener = { playerScored -> post { onGoalScored?.invoke(playerScored) } }
+        pitchRenderer.offsideListener = { post { onOffsideDetected?.invoke() } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -83,6 +85,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var switchRequested = false
     @Volatile private var tacticMode = 0
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
+    @Volatile var offsideListener: (() -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
@@ -272,6 +275,19 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     passTarget = i
                 }
             }
+            // Simplified offside check at the exact moment of the pass (team attacks right).
+            var defensiveLine = -1f
+            for (i in 0 until 5) defensiveLine = maxOf(defensiveLine, defenderXs[i])
+            val receiverOffside = teammateXs[passTarget] > defensiveLine && teammateXs[passTarget] > ballX
+            if (receiverOffside) {
+                ballOwner = -1
+                opponentOwner = -1
+                passTarget = -1
+                ballVx = 0f
+                ballVy = 0f
+                offsideListener?.invoke()
+                passRequested = false
+            } else {
             val passDx = teammateXs[passTarget] - ballX
             val passDy = teammateYs[passTarget] - ballY
             val passLength = sqrt(passDx * passDx + passDy * passDy).coerceAtLeast(0.001f)
@@ -280,6 +296,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballOwner = -2
             opponentOwner = -1
             passRequested = false
+            }
         } else {
             passRequested = false
         }

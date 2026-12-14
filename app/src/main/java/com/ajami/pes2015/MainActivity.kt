@@ -2,10 +2,13 @@ package com.ajami.pes2015
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import kotlin.math.abs
@@ -19,6 +22,16 @@ class MainActivity : Activity() {
     }
 
     private lateinit var pitch: FootballPitchView
+    private lateinit var clock: TextView
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private var matchSeconds = 0
+    private val clockTick = object : Runnable {
+        override fun run() {
+            matchSeconds += 1
+            clock.text = String.format("%02d:%02d", matchSeconds / 60, matchSeconds % 60)
+            clockHandler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +44,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(20, 10, 20, 10)
+            setBackgroundColor(0x99000000.toInt())
+        }
+        clock = TextView(this).apply {
+            text = "00:00"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(16, 10, 16, 10)
             setBackgroundColor(0x99000000.toInt())
         }
         pitch.onGoalScored = {
@@ -51,6 +72,17 @@ class MainActivity : Activity() {
             setPadding(16, 12, 16, 12)
             setBackgroundColor(0x99000000.toInt())
         }
+        val restart = Button(this).apply {
+            text = "شروع مجدد"
+            setOnClickListener {
+                goals = 0
+                score.text = "گل: 0"
+                matchSeconds = 0
+                clock.text = "00:00"
+                pitch.resetMatch()
+            }
+        }
+
         val root = FrameLayout(this)
         root.addView(pitch, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -65,12 +97,35 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.END
         ))
+        root.addView(clock, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        ))
         root.addView(hint, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ))
+        root.addView(restart, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ))
         setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::pitch.isInitialized) pitch.onResume()
+        clockHandler.removeCallbacks(clockTick)
+        clockHandler.postDelayed(clockTick, 1000L)
+    }
+
+    override fun onPause() {
+        clockHandler.removeCallbacks(clockTick)
+        if (::pitch.isInitialized) pitch.onPause()
+        super.onPause()
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {

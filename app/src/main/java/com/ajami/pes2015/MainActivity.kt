@@ -22,7 +22,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var pitch: FootballPitchView
-    private lateinit var clock: TextView
+    private lateinit var scoreboard: Scoreboard2027View
     private var currentGamePlan = GamePlanSettings()
     private val clockHandler = Handler(Looper.getMainLooper())
     private val varHandler = Handler(Looper.getMainLooper())
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private val clockTick = object : Runnable {
         override fun run() {
             matchSeconds += 1
-            clock.text = String.format("%02d:%02d", matchSeconds / 60, matchSeconds % 60)
+            scoreboard.setClock(String.format("%02d:%02d", matchSeconds / 60, matchSeconds % 60))
             clockHandler.postDelayed(this, 1000L)
         }
     }
@@ -42,21 +42,10 @@ class MainActivity : Activity() {
         pitch = FootballPitchView(this)
         var playerGoals = 0
         var opponentGoals = 0
-        val score = TextView(this).apply {
-            text = "ما 0 - 0 حریف"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(20, 10, 20, 10)
-            setBackgroundColor(0x99000000.toInt())
-        }
-        clock = TextView(this).apply {
-            text = "00:00"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(16, 10, 16, 10)
-            setBackgroundColor(0x99000000.toInt())
+        scoreboard = Scoreboard2027View(this).apply {
+            setTeams("تیم ما", "حریف")
+            setScore(0, 0)
+            setClock("00:00")
         }
         val varStatus = TextView(this).apply {
             text = "VAR | در حال بررسی صحنه..."
@@ -99,7 +88,7 @@ class MainActivity : Activity() {
             varStatus.visibility = android.view.View.VISIBLE
             val review = Runnable {
                 if (playerScored) playerGoals += 1 else opponentGoals += 1
-                score.text = "ما $playerGoals - $opponentGoals حریف"
+                scoreboard.setScore(playerGoals, opponentGoals)
                 varStatus.text = "VAR | گل تأیید شد"
                 varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 1800L)
                 varReviewRunnable = null
@@ -126,9 +115,9 @@ class MainActivity : Activity() {
             setOnClickListener {
                 playerGoals = 0
                 opponentGoals = 0
-                score.text = "ما 0 - 0 حریف"
+                scoreboard.setScore(0, 0)
                 matchSeconds = 0
-                clock.text = "00:00"
+                scoreboard.setClock("00:00")
                 varReviewRunnable?.let(varHandler::removeCallbacks)
                 varReviewRunnable = null
                 varStatus.visibility = android.view.View.GONE
@@ -188,16 +177,15 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER
         ))
-        root.addView(score, FrameLayout.LayoutParams(
+        root.addView(scoreboard, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        ))
-        root.addView(clock, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START
-        ))
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            leftMargin = (12f * resources.displayMetrics.density).toInt()
+            rightMargin = (12f * resources.displayMetrics.density).toInt()
+            topMargin = (10f * resources.displayMetrics.density).toInt()
+        })
         root.addView(hint, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,

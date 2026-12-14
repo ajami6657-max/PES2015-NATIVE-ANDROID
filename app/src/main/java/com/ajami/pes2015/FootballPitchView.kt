@@ -25,6 +25,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
 
     fun setControlInput(x: Float, y: Float) = pitchRenderer.setInput(x, y)
     fun shoot() = pitchRenderer.shoot()
+    fun pass() = pitchRenderer.pass()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
@@ -59,8 +60,10 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var ballVx = 0f
     private var ballVy = 0f
     @Volatile private var shootRequested = false
+    @Volatile private var passRequested = false
 
     fun shoot() { shootRequested = true }
+    fun pass() { passRequested = true }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
@@ -98,10 +101,18 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
         playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
+        val aimLength = sqrt(inputX * inputX + inputY * inputY)
+        val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
+        val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
         if (shootRequested) {
-            ballVx = 0.040f
-            ballVy = inputY * 0.018f
+            ballVx = aimX * 0.045f
+            ballVy = aimY * 0.045f
             shootRequested = false
+            passRequested = false
+        } else if (passRequested) {
+            ballVx = aimX * 0.024f
+            ballVy = aimY * 0.024f
+            passRequested = false
         }
         if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.001f) {
             ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)

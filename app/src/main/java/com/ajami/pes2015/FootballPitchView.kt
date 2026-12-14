@@ -142,15 +142,28 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
             ballY = playerY
         } else {
+            // Opponents can block a moving ball and deflect it back into play.
+            for (i in 0 until 5) {
+                val defenderX = 0.40f + 0.08f * sin(frame + i)
+                val defenderY = -0.62f + i * 0.31f
+                val dx = ballX - defenderX
+                val dy = ballY - defenderY
+                if (dx * dx + dy * dy < 0.0065f) {
+                    ballVx = -ballVx * 0.72f
+                    ballVy = if (kotlin.math.abs(ballVy) < 0.008f) {
+                        if (dy >= 0f) 0.012f else -0.012f
+                    } else -ballVy * 0.72f
+                }
+            }
             ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
             ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
-            if (ballX >= 0.90f && kotlin.math.abs(ballY) <= 0.20f) {
-                ballVx = 0f
-                ballVy = 0f
-                ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
-                ballY = playerY
+            val insideGoalMouth = kotlin.math.abs(ballY) <= 0.20f
+            if (insideGoalMouth && (ballX >= 0.90f || ballX <= -0.90f)) {
+                resetPositions()
                 goalListener?.invoke()
             } else {
+                // Keep the ball inside the touchlines when it reaches the boundary.
+                if (kotlin.math.abs(ballY) >= 0.93f) ballVy = -ballVy * 0.65f
                 ballVx *= 0.985f
                 ballVy *= 0.985f
             }

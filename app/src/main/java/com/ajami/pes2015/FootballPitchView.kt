@@ -199,11 +199,24 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             val preset = GamePlanPresets.formations[
                 requestedPlan.formationIndex.coerceIn(GamePlanPresets.formations.indices)
             ]
-            playerX = preset.controlled.first
-            playerY = preset.controlled.second
-            for (i in 0 until 4) {
-                teammateXs[i] = preset.teammates[i].first
-                teammateYs[i] = preset.teammates[i].second
+            if (requestedPlan.customPositions.size == 11) {
+                // The tactical editor stores a complete XI. The current match prototype
+                // simulates one controlled player plus four supporting outfield players.
+                val custom = requestedPlan.customPositions
+                playerX = custom[9].first
+                playerY = custom[9].second
+                val activeSupport = intArrayOf(5, 6, 7, 8)
+                for (i in 0 until 4) {
+                    teammateXs[i] = custom[activeSupport[i]].first
+                    teammateYs[i] = custom[activeSupport[i]].second
+                }
+            } else {
+                playerX = preset.controlled.first
+                playerY = preset.controlled.second
+                for (i in 0 until 4) {
+                    teammateXs[i] = preset.teammates[i].first
+                    teammateYs[i] = preset.teammates[i].second
+                }
             }
             ballOwner = -1
             opponentOwner = -1

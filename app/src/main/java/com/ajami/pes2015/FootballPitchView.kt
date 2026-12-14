@@ -37,6 +37,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     fun resetMatch() = pitchRenderer.resetMatch()
     fun switchPlayer() = pitchRenderer.switchPlayer()
     fun cycleTactics() = pitchRenderer.cycleTactics()
+    fun applyGamePlan(settings: GamePlanSettings) = pitchRenderer.applyGamePlan(settings)
     fun showChampionshipCelebration() = pitchRenderer.showChampionshipCelebration()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -94,6 +95,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var resetRequested = false
     @Volatile private var switchRequested = false
     @Volatile private var tacticMode = 0
+    @Volatile private var pendingGamePlan: GamePlanSettings? = null
+    private var activeGamePlan = GamePlanSettings()
     @Volatile private var celebrationRequested = false
     private var celebrationFrames = 0
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
@@ -110,6 +113,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         tacticMode = (tacticMode + 1) % 3
         return tacticMode
     }
+    fun applyGamePlan(settings: GamePlanSettings) { pendingGamePlan = settings }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
@@ -189,6 +193,27 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             resetPositions(clearDiscipline = true)
             resetRequested = false
         }
+        val requestedPlan = pendingGamePlan
+        if (requestedPlan != null) {
+            activeGamePlan = requestedPlan
+            val preset = GamePlanPresets.formations[
+                requestedPlan.formationIndex.coerceIn(GamePlanPresets.formations.indices)
+            ]
+            playerX = preset.controlled.first
+            playerY = preset.controlled.second
+            for (i in 0 until 4) {
+                teammateXs[i] = preset.teammates[i].first
+                teammateYs[i] = preset.teammates[i].second
+            }
+            ballOwner = -1
+            opponentOwner = -1
+            passTarget = -1
+            ballX = playerX + 0.105f
+            ballY = playerY
+            ballVx = 0f
+            ballVy = 0f
+            pendingGamePlan = null
+        }
         if (switchRequested) {
             // Transfer control to the teammate nearest the ball by swapping field positions.
             var selected = -1
@@ -224,18 +249,30 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 teammateXs[i] = (teammateXs[i] + 0.0012f).coerceAtMost(0.68f)
                 teammateYs[i] += (playerY - teammateYs[i]) * 0.002f
             } else {
-                val laneSign = if (i % 2 == 0) -1f else 1f
-                val laneY = when (tacticMode) {
-                    1 -> laneSign * 0.60f // attacking: stretch the pitch and offer forward options
-                    2 -> laneSign * 0.30f // defensive: compact support close to the back line
-                    else -> laneSign * 0.48f
+                val preset = GamePlanPresets.formations[
+                    activeGamePlan.formationIndex.coerceIn(GamePlanPresets.formations.indices)
+                ]
+                val baseX = preset.teammates[i].first
+                val baseY = preset.teammates[i].second
+                val compactnessScale = 1.18f - activeGamePlan.compactness * 0.061f
+                val laneY = baseY * compactnessScale
+                val attackShift = (activeGamePlan.attackLevel - 5) * 0.035f
+                val lineShift = (activeGamePlan.defensiveLine - 5) * 0.022f
+                val buildUpShift = when (activeGamePlan.buildUpIndex) {
+                    1 -> 0.16f // use wide channels
+                    2 -> 0.25f // direct forward runs
+                    else -> -0.055f // stay available for short passing
                 }
-                val supportOffset = when (tacticMode) {
-                    1 -> 0.20f
-                    2 -> -0.24f
-                    else -> -0.12f
-                }
-                val supportX = (ballX + supportOffset + (i / 2) * 0.18f).coerceIn(-0.78f, 0.30f)
+                val pressShift = if (ballOwner == -3) when (activeGamePlan.pressingIndex) {
+                    0 -> 0.18f
+                    2 -> -0.16f
+                    else -> 0.04f
+                } else 0f
+                val supportDistance = 0.72f + activeGamePlan.supportRange * 0.056f
+                val supportX = (
+                    baseX * 0.55f + ballX * 0.22f +
+                        (attackShift - lineShift + buildUpShift + pressShift) * supportDistance
+                    ).coerceIn(-0.82f, 0.78f)
                 teammateXs[i] += (supportX - teammateXs[i]) * 0.003f
                 teammateYs[i] += (laneY - teammateYs[i]) * 0.003f
             }

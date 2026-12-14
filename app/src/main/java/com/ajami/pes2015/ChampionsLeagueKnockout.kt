@@ -71,6 +71,34 @@ class ChampionsLeagueKnockout(
         require(tieIndex in ties.indices) { "Unknown tie index" }
         val tie = ties[tieIndex]
         require(leg in 1..round.legs) { "Invalid leg number" }
+        if (round.legs == 1) {
+            require(leg == 1) { "The final has only one match" }
+            require(tie.firstLegHomeGoals == null) { "Final already recorded" }
+            val tied = homeGoals == awayGoals
+            if (tied) {
+                require(penaltyHomeGoals != null && penaltyAwayGoals != null) {
+                    "A tied final requires penalty shoot-out scores"
+                }
+                require(penaltyHomeGoals >= 0 && penaltyAwayGoals >= 0 &&
+                    penaltyHomeGoals != penaltyAwayGoals) {
+                    "Penalty shoot-out must have a winner"
+                }
+            } else {
+                require(penaltyHomeGoals == null && penaltyAwayGoals == null) {
+                    "Penalties are only valid after a tied final"
+                }
+            }
+            val penaltyWinner = if (tied) {
+                if (penaltyHomeGoals!! > penaltyAwayGoals!!) tie.homeTeam.id else tie.awayTeam.id
+            } else null
+            ties[tieIndex] = tie.copy(
+                firstLegHomeGoals = homeGoals,
+                firstLegAwayGoals = awayGoals,
+                penaltyWinnerId = penaltyWinner
+            )
+            return
+        }
+
         if (leg == 1) {
             require(tie.firstLegHomeGoals == null) { "First leg already recorded" }
             ties[tieIndex] = tie.copy(

@@ -155,6 +155,18 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     } else -ballVy * 0.72f
                 }
             }
+            // Goalkeepers track the ball vertically and can save shots near either goal.
+            val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
+            for (keeperX in floatArrayOf(-0.84f, 0.84f)) {
+                val dx = ballX - keeperX
+                val dy = ballY - keeperY
+                if (dx * dx + dy * dy < 0.0048f &&
+                    kotlin.math.abs(ballVx) > 0.006f
+                ) {
+                    ballVx = -ballVx * 0.82f
+                    ballVy = (ballVy * 0.55f) + if (dy >= 0f) 0.006f else -0.006f
+                }
+            }
             ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
             ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
             val insideGoalMouth = kotlin.math.abs(ballY) <= 0.20f
@@ -188,7 +200,9 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             val y = -0.62f + i * 0.31f
             circle(0.40f + 0.08f * sin(frame + i), y, 0.047f, 0.92f, 0.16f, 0.12f, true)
         }
-        circle(0.78f, 0f, 0.052f, 0.98f, 0.85f, 0.12f, true)
+        val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
+        circle(0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
+        circle(-0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
 
         circle(-0.48f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
         circle(-0.48f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)

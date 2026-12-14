@@ -66,6 +66,12 @@ class MainActivity : Activity() {
             setBackgroundColor(0xDD172554.toInt())
             visibility = android.view.View.GONE
         }
+        pitch.onOffsideDetected = {
+            varReviewRunnable?.let(varHandler::removeCallbacks)
+            varStatus.text = "VAR | آفساید تشخیص داده شد؛ ضربه آزاد غیرمستقیم"
+            varStatus.visibility = android.view.View.VISIBLE
+            varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2400L)
+        }
         pitch.onGoalScored = { playerScored ->
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = "VAR | در حال بررسی گل..."

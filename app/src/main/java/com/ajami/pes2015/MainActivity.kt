@@ -24,6 +24,8 @@ class MainActivity : Activity() {
     private lateinit var pitch: FootballPitchView
     private lateinit var clock: TextView
     private val clockHandler = Handler(Looper.getMainLooper())
+    private val varHandler = Handler(Looper.getMainLooper())
+    private var varReviewRunnable: Runnable? = null
     private var matchSeconds = 0
     private val clockTick = object : Runnable {
         override fun run() {
@@ -55,9 +57,28 @@ class MainActivity : Activity() {
             setPadding(16, 10, 16, 10)
             setBackgroundColor(0x99000000.toInt())
         }
+        val varStatus = TextView(this).apply {
+            text = "VAR | در حال بررسی صحنه..."
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(24, 16, 24, 16)
+            setBackgroundColor(0xDD172554.toInt())
+            visibility = android.view.View.GONE
+        }
         pitch.onGoalScored = { playerScored ->
-            if (playerScored) playerGoals += 1 else opponentGoals += 1
-            score.text = "ما $playerGoals - $opponentGoals حریف"
+            varReviewRunnable?.let(varHandler::removeCallbacks)
+            varStatus.text = "VAR | در حال بررسی گل..."
+            varStatus.visibility = android.view.View.VISIBLE
+            val review = Runnable {
+                if (playerScored) playerGoals += 1 else opponentGoals += 1
+                score.text = "ما $playerGoals - $opponentGoals حریف"
+                varStatus.text = "VAR | گل تأیید شد"
+                varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 1800L)
+                varReviewRunnable = null
+            }
+            varReviewRunnable = review
+            varHandler.postDelayed(review, 2200L)
         }
         val controls = TouchControlsView(
             context = this,
@@ -81,6 +102,9 @@ class MainActivity : Activity() {
                 score.text = "ما 0 - 0 حریف"
                 matchSeconds = 0
                 clock.text = "00:00"
+                varReviewRunnable?.let(varHandler::removeCallbacks)
+                varReviewRunnable = null
+                varStatus.visibility = android.view.View.GONE
                 pitch.resetMatch()
             }
         }
@@ -107,6 +131,11 @@ class MainActivity : Activity() {
         root.addView(controls, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(varStatus, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
         ))
         root.addView(score, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -150,6 +179,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         clockHandler.removeCallbacks(clockTick)
+        varReviewRunnable?.let(varHandler::removeCallbacks)
+        varReviewRunnable = null
         if (::pitch.isInitialized) pitch.onPause()
         super.onPause()
     }

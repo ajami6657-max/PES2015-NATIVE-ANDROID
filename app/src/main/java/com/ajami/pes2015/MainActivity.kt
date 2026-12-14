@@ -23,6 +23,7 @@ class MainActivity : Activity() {
 
     private lateinit var pitch: FootballPitchView
     private lateinit var scoreboard: Scoreboard2027View
+    private lateinit var commentary: MatchCommentary
     private var currentGamePlan = GamePlanSettings()
     private val clockHandler = Handler(Looper.getMainLooper())
     private val varHandler = Handler(Looper.getMainLooper())
@@ -40,6 +41,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         pitch = FootballPitchView(this)
+        commentary = MatchCommentary(this)
         var playerGoals = 0
         var opponentGoals = 0
         scoreboard = Scoreboard2027View(this).apply {
@@ -64,12 +66,14 @@ class MainActivity : Activity() {
             visibility = android.view.View.GONE
         }
         pitch.onOffsideDetected = {
+            commentary.offside()
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = "VAR | OFFSIDE - INDIRECT FREE KICK"
             varStatus.visibility = android.view.View.VISIBLE
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2400L)
         }
         pitch.onFoulDetected = { penalty ->
+            commentary.foul(penalty)
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = if (penalty) {
                 "FOUL IN THE BOX | PENALTY TO HOME"
@@ -80,6 +84,7 @@ class MainActivity : Activity() {
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
         }
         pitch.onCardIssued = { redCard ->
+            commentary.card(redCard)
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = if (redCard) {
                 "RED CARD | AWAY PLAYER SENT OFF"
@@ -90,6 +95,7 @@ class MainActivity : Activity() {
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
         }
         pitch.onGoalScored = { playerScored ->
+            commentary.goal(playerScored)
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = "VAR | GOAL CHECK..."
             varStatus.visibility = android.view.View.VISIBLE
@@ -117,6 +123,28 @@ class MainActivity : Activity() {
             setPadding(16, 12, 16, 12)
             setBackgroundColor(0x99000000.toInt())
         }
+        val languageButton = Button(this).apply {
+            text = "COMMENTARY: فارسی"
+            setOnClickListener {
+                val next = if (commentary.currentLanguage() == MatchCommentary.Language.PERSIAN) {
+                    MatchCommentary.Language.ENGLISH
+                } else {
+                    MatchCommentary.Language.PERSIAN
+                }
+                commentary.setLanguage(next)
+                text = if (next == MatchCommentary.Language.PERSIAN) "COMMENTARY: فارسی" else "COMMENTARY: ENGLISH"
+            }
+        }
+        val crowdButton = Button(this).apply {
+            text = "CROWD CHANTS: ON"
+            setOnClickListener {
+                val enabled = !commentary.isCrowdEnabled()
+                commentary.setCrowdEnabled(enabled)
+                text = if (enabled) "CROWD CHANTS: ON" else "CROWD CHANTS: OFF"
+                if (enabled) commentary.chant()
+            }
+        }
+
         val restart = Button(this).apply {
             text = "RESTART MATCH"
             setOnClickListener {
@@ -193,6 +221,22 @@ class MainActivity : Activity() {
             rightMargin = (12f * resources.displayMetrics.density).toInt()
             topMargin = (10f * resources.displayMetrics.density).toInt()
         })
+        root.addView(languageButton, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        ).apply {
+            topMargin = (76f * resources.displayMetrics.density).toInt()
+            leftMargin = (8f * resources.displayMetrics.density).toInt()
+        })
+        root.addView(crowdButton, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        ).apply {
+            topMargin = (76f * resources.displayMetrics.density).toInt()
+            rightMargin = (8f * resources.displayMetrics.density).toInt()
+        })
         root.addView(hint, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -242,6 +286,7 @@ class MainActivity : Activity() {
         varReviewRunnable?.let(varHandler::removeCallbacks)
         varReviewRunnable = null
         if (::pitch.isInitialized) pitch.onPause()
+        if (::commentary.isInitialized) commentary.release()
         super.onPause()
     }
 

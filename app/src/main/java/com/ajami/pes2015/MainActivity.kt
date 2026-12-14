@@ -37,9 +37,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         pitch = FootballPitchView(this)
-        var goals = 0
+        var playerGoals = 0
+        var opponentGoals = 0
         val score = TextView(this).apply {
-            text = "گل: 0"
+            text = "ما 0 - 0 حریف"
             textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -54,9 +55,9 @@ class MainActivity : Activity() {
             setPadding(16, 10, 16, 10)
             setBackgroundColor(0x99000000.toInt())
         }
-        pitch.onGoalScored = {
-            goals += 1
-            score.text = "گل: $goals"
+        pitch.onGoalScored = { playerScored ->
+            if (playerScored) playerGoals += 1 else opponentGoals += 1
+            score.text = "ما $playerGoals - $opponentGoals حریف"
         }
         val controls = TouchControlsView(
             context = this,
@@ -75,8 +76,9 @@ class MainActivity : Activity() {
         val restart = Button(this).apply {
             text = "شروع مجدد"
             setOnClickListener {
-                goals = 0
-                score.text = "گل: 0"
+                playerGoals = 0
+                opponentGoals = 0
+                score.text = "ما 0 - 0 حریف"
                 matchSeconds = 0
                 clock.text = "00:00"
                 pitch.resetMatch()

@@ -28,6 +28,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     fun setControlInput(x: Float, y: Float) = pitchRenderer.setInput(x, y)
     fun shoot() = pitchRenderer.shoot()
     fun pass() = pitchRenderer.pass()
+    fun resetMatch() = pitchRenderer.resetMatch()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
@@ -63,14 +64,29 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var ballVy = 0f
     @Volatile private var shootRequested = false
     @Volatile private var passRequested = false
+    @Volatile private var resetRequested = false
     @Volatile var goalListener: (() -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
+    fun resetMatch() { resetRequested = true }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
         inputY = y
+    }
+
+    private fun resetPositions() {
+        playerX = -0.12f
+        playerY = 0f
+        ballX = playerX + 0.105f
+        ballY = playerY
+        ballVx = 0f
+        ballVy = 0f
+        inputX = 0f
+        inputY = 0f
+        shootRequested = false
+        passRequested = false
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -101,6 +117,11 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUseProgram(program)
+
+        if (resetRequested) {
+            resetPositions()
+            resetRequested = false
+        }
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
         playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
@@ -136,14 +157,12 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         }
         frame += 0.035f
 
-        // Pitch surface and alternating grass bands.
         rect(-1f, -1f, 1f, 1f, 0.035f, 0.34f, 0.13f)
         for (i in 0 until 8) {
             val x0 = -1f + i * 0.25f
             rect(x0, -1f, x0 + 0.125f, 1f, 0.04f, 0.38f, 0.15f)
         }
 
-        // White field markings.
         line(-0.91f, -0.91f, 0.91f, -0.91f, 0.91f, 0.91f, -0.91f, 0.91f, -0.91f, -0.91f)
         line(0f, -0.91f, 0f, 0.91f)
         circle(0f, 0f, 0.19f, 0.9f, 0.95f, 0.9f, false)
@@ -152,20 +171,17 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         rectOutline(-0.91f, -0.22f, -0.82f, 0.22f)
         rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
 
-        // Opponent team.
         for (i in 0 until 5) {
             val y = -0.62f + i * 0.31f
             circle(0.40f + 0.08f * sin(frame + i), y, 0.047f, 0.92f, 0.16f, 0.12f, true)
         }
         circle(0.78f, 0f, 0.052f, 0.98f, 0.85f, 0.12f, true)
 
-        // Teammates.
         circle(-0.48f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
         circle(-0.48f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
         circle(-0.05f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
         circle(-0.05f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
 
-        // User-controlled player and ball.
         circle(playerX, playerY, 0.061f, 0.08f, 0.48f, 1f, true)
         circle(playerX, playerY, 0.074f, 1f, 1f, 1f, false)
         circle(ballX, ballY, 0.025f, 1f, 1f, 1f, true)

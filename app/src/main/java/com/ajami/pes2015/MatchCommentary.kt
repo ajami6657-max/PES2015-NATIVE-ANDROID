@@ -1,9 +1,8 @@
 package com.ajami.pes2015
 
-import.content.Context
-import.speech.tts.TextToSpeech
+import android.content.Context
+import android.speech.tts.TextToSpeech
 import java.util.Locale
-import kotlin.random.Random
 
 /**
  * Device-native offline commentary. Speech quality and available voices depend on

@@ -84,6 +84,10 @@ class MainActivity : Activity() {
                 pitch.resetMatch()
             }
         }
+        val switchPlayer = Button(this).apply {
+            text = "تعویض بازیکن"
+            setOnClickListener { pitch.switchPlayer() }
+        }
 
         val root = FrameLayout(this)
         root.addView(pitch, FrameLayout.LayoutParams(
@@ -113,6 +117,11 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ))
+        root.addView(switchPlayer, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END
         ))
         setContentView(root)
     }

@@ -14,6 +14,8 @@ class MatchCommentary(context: Context) {
     private var language = Language.PERSIAN
     private var ready = false
     private var crowdEnabled = true
+    private var lastMatchSlot = -1
+    private val recentLines = ArrayDeque<String>()
     private val tts = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
         applyLanguage()
@@ -31,6 +33,53 @@ class MatchCommentary(context: Context) {
     }
 
     fun isCrowdEnabled(): Boolean = crowdEnabled
+
+    /** Automatic play-by-play throughout the match; called from the match clock. */
+    fun onMatchClock(seconds: Int, homeName: String, awayName: String, homeGoals: Int, awayGoals: Int) {
+        val minute = seconds / 60
+        val slot = seconds / 30
+        if (slot == lastMatchSlot) return
+        lastMatchSlot = slot
+
+        val home = homeName.ifBlank { "تیم میزبان" }
+        val away = awayName.ifBlank { "تیم میهمان" }
+        val lines = if (language == Language.PERSIAN) {
+            when {
+                seconds < 3 -> listOf("سوت آغاز مسابقه به صدا درمی‌آید. بازی را دنبال می‌کنیم.")
+                minute in 44..46 -> listOf("به دقایق پایانی نیمه اول نزدیک می‌شویم. نتیجه بازی $homeGoals بر $awayGoals است.")
+                minute >= 90 -> listOf("وقت قانونی مسابقه به پایان رسیده است. داور زمان تلف‌شده را محاسبه می‌کند.")
+                homeGoals > awayGoals -> listOf(
+                    "$home با نتیجه $homeGoals بر $awayGoals پیش افتاده است. تیم میهمان باید برای جبران تلاش کند.",
+                    "بازی در اختیار $home است؛ $away به دنبال راهی برای رسیدن به دروازه می‌گردد.",
+                    "تماشاگران تیم میزبان یک‌صدا تیمشان را تشویق می‌کنند."
+                )
+                awayGoals > homeGoals -> listOf(
+                    "$away با نتیجه $awayGoals بر $home پیش است. میزبان برای تغییر نتیجه حمله می‌کند.",
+                    "فشار $home بیشتر شده و $away سعی می‌کند بازی را کنترل کند.",
+                    "چه مسابقه حساسی؛ اختلاف فقط در نتیجه روی تابلو دیده می‌شود."
+                )
+                else -> listOf(
+                    "دو تیم با احتیاط بازی را دنبال می‌کنند؛ هنوز گلی در این مسابقه ثبت نشده یا نتیجه برابر است.",
+                    "توپ در میانه میدان در گردش است و هر دو تیم به دنبال ساختن موقعیت هستند.",
+                    "$home و $away برای به دست گرفتن کنترل مسابقه تلاش می‌کنند.",
+                    "تماشاگران با شور و هیجان تیم‌هایشان را تشویق می‌کنند."
+                )
+            }
+        } else {
+            when {
+                seconds < 3 -> listOf("And the referee gets us underway. Welcome to the match.")
+                minute >= 90 -> listOf("We are into stoppage time. The referee will decide how much is added.")
+                homeGoals > awayGoals -> listOf("$home lead $homeGoals to $awayGoals. The visitors need a response.")
+                awayGoals > homeGoals -> listOf("$away are ahead $awayGoals to $homeGoals. The home side are pushing forward.")
+                else -> listOf("Both teams are working hard to take control in midfield.", "The crowd is making plenty of noise as the game moves from end to end.")
+            }
+        }
+        val line = lines.filterNot { recentLines.contains(it) }.randomOrNull() ?: lines.random()
+        recentLines.addLast(line)
+        if (recentLines.size > 5) recentLines.removeFirst()
+        say(line)
+        if (crowdEnabled && minute > 0 && seconds % 120 == 0) chant()
+    }
 
     fun goal(homeScored: Boolean) {
         say(if (language == Language.PERSIAN) {

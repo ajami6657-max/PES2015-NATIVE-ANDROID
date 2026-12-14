@@ -222,13 +222,15 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ))
+        ).apply {
+            bottomMargin = (48f * resources.displayMetrics.density).toInt()
+        })
         root.addView(gamePlan, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = (72f * resources.displayMetrics.density).toInt()
+            bottomMargin = (96f * resources.displayMetrics.density).toInt()
         })
         setContentView(root)
     }

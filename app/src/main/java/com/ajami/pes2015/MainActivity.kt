@@ -47,6 +47,7 @@ class MainActivity : Activity() {
 
         pitch = FootballPitchView(this)
         commentary = MatchCommentary(this)
+        pitch.onPlayByPlay = { line -> commentary.playByPlay(line) }
         homeTeamName = intent.getStringExtra("home_team_name") ?: "HOME"
         awayTeamName = intent.getStringExtra("away_team_name") ?: "AWAY"
         scoreboard = Scoreboard2027View(this).apply {

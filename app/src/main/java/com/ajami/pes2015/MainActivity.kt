@@ -21,10 +21,11 @@ class MainActivity : Activity() {
         val controls = TouchControlsView(
             context = this,
             onMove = { x, y -> pitch.setControlInput(x, y) },
-            onKick = { pitch.shoot() }
+            onKick = { pitch.shoot() },
+            onPass = { pitch.pass() }
         )
         val hint = TextView(this).apply {
-            text = "نمونه اولیه فوتبال آفلاین\nحرکت: جوی‌استیک سمت چپ | شوت: دکمه سمت راست"
+            text = "نمونه اولیه فوتبال آفلاین\nحرکت: جوی‌استیک | پاس: دکمه بالایی | شوت: دکمه پایینی"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())

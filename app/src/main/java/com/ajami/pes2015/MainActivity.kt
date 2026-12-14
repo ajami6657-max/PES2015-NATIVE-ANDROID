@@ -18,6 +18,19 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         val pitch = FootballPitchView(this)
+        var goals = 0
+        val score = TextView(this).apply {
+            text = "گل: 0"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(20, 10, 20, 10)
+            setBackgroundColor(0x99000000.toInt())
+        }
+        pitch.onGoalScored = {
+            goals += 1
+            score.text = "گل: $goals"
+        }
         val controls = TouchControlsView(
             context = this,
             onMove = { x, y -> pitch.setControlInput(x, y) },
@@ -40,6 +53,11 @@ class MainActivity : Activity() {
         root.addView(controls, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(score, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
         ))
         root.addView(hint, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,

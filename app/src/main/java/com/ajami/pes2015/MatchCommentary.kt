@@ -81,6 +81,10 @@ class MatchCommentary(context: Context) {
         if (crowdEnabled && minute > 0 && seconds % 120 == 0) chant()
     }
 
+    fun playByPlay(line: String) {
+        if (line.isNotBlank()) say(line)
+    }
+
     fun goal(homeScored: Boolean) {
         say(if (language == Language.PERSIAN) {
             if (homeScored) "گوووول! چه ضربه‌ای! ورزشگاه منفجر شد!" else "گل برای تیم میهمان! چه لحظه‌ای!"

@@ -140,26 +140,63 @@ class ChampionsLeagueSeason(teams: List<ChampionsLeagueTeam>) {
     }
 
     private fun buildLeaguePhase(input: List<ChampionsLeagueTeam>): List<ChampionsLeagueFixture> {
-        // Circle-method round robin. The first eight rounds provide 8 unique opponents
-        // per club; alternating home/away orientation yields four home and four away.
+        // Circle-method schedule: eight rounds, 18 fixtures per round,
+        // with no club facing the same opponent twice.
         val rotation = input.map { it.id }.toMutableList()
-        val result = mutableListOf<ChampionsLeagueFixture>()
+        val raw = mutableListOf<Pair<Int, Pair<String, String>>>()
         for (roundIndex in 0 until 8) {
             for (pairIndex in 0 until 18) {
-                val a = rotation[pairIndex]
-                val b = rotation[35 - pairIndex]
-                val home = if ((roundIndex + pairIndex) % 2 == 0) a else b
-                val away = if (home == a) b else a
-                result += ChampionsLeagueFixture(
-                    id = "UCL-R${roundIndex + 1}-${home}-${away}",
-                    round = roundIndex + 1,
-                    homeTeamId = home,
-                    awayTeamId = away
-                )
+                raw += roundIndex + 1 to (rotation[pairIndex] to rotation[35 - pairIndex])
             }
             val last = rotation.removeAt(rotation.lastIndex)
             rotation.add(1, last)
         }
-        return result
+
+        // Every club has degree eight in this schedule. Orient each connected
+        // component along an Euler circuit so every club gets exactly four home
+        // and four away fixtures.
+        val edges = raw.map { it.second }
+        val adjacency = Array(36) { mutableListOf<Int>() }
+        edges.forEachIndexed { edgeIndex, edge ->
+            adjacency[input.indexOfFirst { it.id == edge.first }].add(edgeIndex)
+            adjacency[input.indexOfFirst { it.id == edge.second }].add(edgeIndex)
+        }
+        val used = BooleanArray(edges.size)
+        val directedHome = arrayOfNulls<String>(edges.size)
+        for (start in input.indices) {
+            if (adjacency[start].none { !used[it] }) continue
+            val vertexStack = mutableListOf(start)
+            val incomingEdges = mutableListOf<Int>()
+            while (vertexStack.isNotEmpty()) {
+                val vertex = vertexStack.last()
+                val edgeIndex = adjacency[vertex].firstOrNull { !used[it] }
+                if (edgeIndex != null) {
+                    used[edgeIndex] = true
+                    val edge = edges[edgeIndex]
+                    val nextId = if (edge.first == input[vertex].id) edge.second else edge.first
+                    val nextVertex = input.indexOfFirst { it.id == nextId }
+                    vertexStack.add(nextVertex)
+                    incomingEdges.add(edgeIndex)
+                } else {
+                    vertexStack.removeAt(vertexStack.lastIndex)
+                    if (incomingEdges.isNotEmpty()) {
+                        val traversedEdge = incomingEdges.removeAt(incomingEdges.lastIndex)
+                        directedHome[traversedEdge] = input[vertexStack.last()].id
+                    }
+                }
+            }
+        }
+
+        return raw.mapIndexed { index, item ->
+            val (round, pair) = item
+            val home = directedHome[index] ?: pair.first
+            val away = if (home == pair.first) pair.second else pair.first
+            ChampionsLeagueFixture(
+                id = "UCL-R${round}-${home}-${away}",
+                round = round,
+                homeTeamId = home,
+                awayTeamId = away
+            )
+        }
     }
 }

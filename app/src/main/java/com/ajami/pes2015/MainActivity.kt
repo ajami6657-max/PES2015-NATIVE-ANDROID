@@ -43,8 +43,14 @@ class MainActivity : Activity() {
         var playerGoals = 0
         var opponentGoals = 0
         scoreboard = Scoreboard2027View(this).apply {
-            setTeams(\n                intent.getStringExtra("home_team_name") ?: "HOME",\n                intent.getStringExtra("away_team_name") ?: "AWAY"\n            )
-            setCompetition("uefa_champions")
+            setTeams(
+                intent.getStringExtra("home_team_name") ?: "HOME",
+                intent.getStringExtra("away_team_name") ?: "AWAY"
+            )
+            setCompetition(
+                intent.getStringExtra("competition_id") ?: "uefa_champions",
+                intent.getStringExtra("competition_name")
+            )
             setScore(0, 0)
             setClock("00:00")
         }

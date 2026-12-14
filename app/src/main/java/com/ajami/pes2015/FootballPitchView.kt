@@ -30,6 +30,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     fun pass() = pitchRenderer.pass()
     fun resetMatch() = pitchRenderer.resetMatch()
     fun switchPlayer() = pitchRenderer.switchPlayer()
+    fun cycleTactics() = pitchRenderer.cycleTactics()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
@@ -76,12 +77,17 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var passRequested = false
     @Volatile private var resetRequested = false
     @Volatile private var switchRequested = false
+    @Volatile private var tacticMode = 0
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
     fun resetMatch() { resetRequested = true }
     fun switchPlayer() { switchRequested = true }
+    fun cycleTactics(): Int {
+        tacticMode = (tacticMode + 1) % 3
+        return tacticMode
+    }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
@@ -181,8 +187,18 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 teammateXs[i] = (teammateXs[i] + 0.0012f).coerceAtMost(0.68f)
                 teammateYs[i] += (playerY - teammateYs[i]) * 0.002f
             } else {
-                val laneY = if (i % 2 == 0) -0.48f else 0.48f
-                val supportX = (ballX - 0.12f + (i / 2) * 0.18f).coerceIn(-0.72f, 0.18f)
+                val laneSign = if (i % 2 == 0) -1f else 1f
+                val laneY = when (tacticMode) {
+                    1 -> laneSign * 0.60f // attacking: stretch the pitch and offer forward options
+                    2 -> laneSign * 0.30f // defensive: compact support close to the back line
+                    else -> laneSign * 0.48f
+                }
+                val supportOffset = when (tacticMode) {
+                    1 -> 0.20f
+                    2 -> -0.24f
+                    else -> -0.12f
+                }
+                val supportX = (ballX + supportOffset + (i / 2) * 0.18f).coerceIn(-0.78f, 0.30f)
                 teammateXs[i] += (supportX - teammateXs[i]) * 0.003f
                 teammateYs[i] += (laneY - teammateYs[i]) * 0.003f
             }

@@ -37,6 +37,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     fun resetMatch() = pitchRenderer.resetMatch()
     fun switchPlayer() = pitchRenderer.switchPlayer()
     fun cycleTactics() = pitchRenderer.cycleTactics()
+    fun showChampionshipCelebration() = pitchRenderer.showChampionshipCelebration()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
@@ -93,11 +94,14 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var resetRequested = false
     @Volatile private var switchRequested = false
     @Volatile private var tacticMode = 0
+    @Volatile private var celebrationRequested = false
+    private var celebrationFrames = 0
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
     @Volatile var offsideListener: (() -> Unit)? = null
     @Volatile var foulListener: ((Boolean) -> Unit)? = null
     @Volatile var cardListener: ((Boolean) -> Unit)? = null
 
+    fun showChampionshipCelebration() { celebrationRequested = true }
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
     fun resetMatch() { resetRequested = true }
@@ -176,6 +180,11 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
 
         if (foulCooldownFrames > 0) foulCooldownFrames -= 1
+        if (celebrationRequested) {
+            celebrationFrames = 900
+            celebrationRequested = false
+        }
+        if (celebrationFrames > 0) celebrationFrames -= 1
         if (resetRequested) {
             resetPositions(clearDiscipline = true)
             resetRequested = false
@@ -589,6 +598,47 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             }
         }
         circle(ballX, ballY, 0.025f, 1f, 1f, 1f, true)
+
+        // Championship scene: captain raises a cup overhead, teammates celebrate,
+        // and lightweight confetti falls for a short offline animation.
+        if (celebrationFrames > 0) {
+            val pulse = sin(frame * 5f) * 0.018f
+            val captainX = 0f
+            val captainY = -0.10f + pulse
+            circle(captainX, captainY, 0.078f, 0.08f, 0.42f, 1f, true)
+            circle(captainX, captainY + 0.105f, 0.045f, 0.92f, 0.70f, 0.52f, true)
+            // Raised arms form a clear V shape.
+            line(-0.025f, captainY + 0.035f, -0.105f, captainY + 0.22f, -0.15f, captainY + 0.31f)
+            line(0.025f, captainY + 0.035f, 0.105f, captainY + 0.22f, 0.15f, captainY + 0.31f)
+            // Trophy cup, handles, stem and base, held high above the captain.
+            val cupY = captainY + 0.39f
+            rect(-0.075f, cupY, 0.075f, cupY + 0.105f, 1f, 0.78f, 0.12f)
+            line(-0.075f, cupY + 0.085f, -0.13f, cupY + 0.085f, -0.13f, cupY + 0.025f, -0.075f, cupY + 0.025f)
+            line(0.075f, cupY + 0.085f, 0.13f, cupY + 0.085f, 0.13f, cupY + 0.025f, 0.075f, cupY + 0.025f)
+            rect(-0.018f, cupY - 0.035f, 0.018f, cupY, 1f, 0.78f, 0.12f)
+            rect(-0.055f, cupY - 0.055f, 0.055f, cupY - 0.035f, 1f, 0.78f, 0.12f)
+            // Teammates gather around the captain with raised arms.
+            for (i in 0 until 4) {
+                val side = if (i % 2 == 0) -1f else 1f
+                val row = if (i < 2) 0f else 1f
+                val tx = side * (0.22f + row * 0.10f)
+                val ty = -0.18f + row * 0.22f + sin(frame * 4f + i) * 0.025f
+                circle(tx, ty, 0.052f, 0.10f, 0.48f, 1f, true)
+                circle(tx, ty + 0.075f, 0.032f, 0.92f, 0.70f, 0.52f, true)
+                line(tx - 0.02f, ty + 0.02f, tx - 0.075f, ty + 0.15f)
+                line(tx + 0.02f, ty + 0.02f, tx + 0.075f, ty + 0.15f)
+            }
+            for (i in 0 until 18) {
+                val x = (((i * 37) % 100) / 50f - 1f)
+                val fall = ((frame * (0.012f + (i % 4) * 0.002f) + i * 0.17f) % 1.65f)
+                val y = 0.95f - fall
+                val size = 0.012f + (i % 3) * 0.004f
+                val red = if (i % 3 == 0) 1f else 0.20f
+                val green = if (i % 3 == 1) 0.92f else 0.72f
+                val blue = if (i % 3 == 2) 1f else 0.18f
+                rect(x, y, x + size, y + size * 1.8f, red, green, blue)
+            }
+        }
     }
 
     private fun compileShader(type: Int, source: String): Int {

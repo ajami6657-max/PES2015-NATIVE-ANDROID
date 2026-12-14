@@ -29,6 +29,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     fun shoot() = pitchRenderer.shoot()
     fun pass() = pitchRenderer.pass()
     fun resetMatch() = pitchRenderer.resetMatch()
+    fun switchPlayer() = pitchRenderer.switchPlayer()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
@@ -74,11 +75,13 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var shootRequested = false
     @Volatile private var passRequested = false
     @Volatile private var resetRequested = false
+    @Volatile private var switchRequested = false
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
     fun resetMatch() { resetRequested = true }
+    fun switchPlayer() { switchRequested = true }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
@@ -107,6 +110,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         inputY = 0f
         shootRequested = false
         passRequested = false
+        switchRequested = false
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -141,6 +145,32 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         if (resetRequested) {
             resetPositions()
             resetRequested = false
+        }
+        if (switchRequested) {
+            // Transfer control to the teammate nearest the ball by swapping field positions.
+            var selected = -1
+            var bestDistance = Float.MAX_VALUE
+            for (i in 0 until 4) {
+                val dx = teammateXs[i] - ballX
+                val dy = teammateYs[i] - ballY
+                val distance = dx * dx + dy * dy
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    selected = i
+                }
+            }
+            if (selected >= 0) {
+                val oldX = playerX
+                val oldY = playerY
+                playerX = teammateXs[selected]
+                playerY = teammateYs[selected]
+                teammateXs[selected] = oldX
+                teammateYs[selected] = oldY
+                if (ballOwner == selected) ballOwner = -1
+                else if (ballOwner == -1) ballOwner = selected
+                if (passTarget == selected) passTarget = -1
+            }
+            switchRequested = false
         }
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)

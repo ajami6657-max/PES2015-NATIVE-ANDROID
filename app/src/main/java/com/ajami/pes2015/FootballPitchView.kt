@@ -167,14 +167,18 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         val aimLength = sqrt(inputX * inputX + inputY * inputY)
         val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
         val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
-        if (shootRequested) {
+        if (shootRequested && ballOwner == -1) {
             ballVx = aimX * 0.045f
             ballVy = aimY * 0.045f
             ballOwner = -2
             passTarget = -1
             shootRequested = false
             passRequested = false
-        } else if (passRequested && ballOwner == -1) {
+        } else if (shootRequested) {
+            // Do not let a button press kick the ball when a teammate or opponent owns it.
+            shootRequested = false
+        }
+        if (passRequested && ballOwner == -1) {
             // Pick the closest teammate as the intended receiver.
             var bestDistance = Float.MAX_VALUE
             passTarget = 0
@@ -207,6 +211,27 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballY = teammateYs[ballOwner]
             ballVx = 0f
             ballVy = 0f
+        } else if (ballOwner == -3) {
+            // An opponent carries the ball toward the user's goal.
+            val carrier = (0 until 5).minByOrNull { i ->
+                val dx = defenderXs[i] - ballX
+                val dy = defenderYs[i] - ballY
+                dx * dx + dy * dy
+            } ?: 0
+            defenderXs[carrier] = (defenderXs[carrier] - 0.0015f).coerceAtLeast(-0.72f)
+            defenderYs[carrier] += (0f - defenderYs[carrier]) * 0.0015f
+            ballX = defenderXs[carrier] - 0.075f
+            ballY = defenderYs[carrier]
+            ballVx = 0f
+            ballVy = 0f
+            val tackleDx = playerX - defenderXs[carrier]
+            val tackleDy = playerY - defenderYs[carrier]
+            if (tackleDx * tackleDx + tackleDy * tackleDy < 0.012f) {
+                ballOwner = -1
+                passTarget = -1
+                ballX = playerX + 0.105f
+                ballY = playerY
+            }
         } else {
             // Opponents can block a moving ball and deflect it back into play.
             for (i in 0 until 5) {
@@ -219,6 +244,13 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     ballVy = if (kotlin.math.abs(ballVy) < 0.008f) {
                         if (dy >= 0f) 0.012f else -0.012f
                     } else -ballVy * 0.72f
+                    // A defender controls a slow intercepted ball.
+                    if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.022f) {
+                        ballOwner = -3
+                        passTarget = -1
+                        ballVx = 0f
+                        ballVy = 0f
+                    }
                 }
             }
             // Goalkeepers track the ball vertically and can save shots near either goal.
@@ -286,6 +318,9 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         for (i in 0 until 5) {
             circle(defenderXs[i], defenderYs[i], 0.047f, 0.92f, 0.16f, 0.12f, true)
+            if (ballOwner == -3 && kotlin.math.abs(ballX - (defenderXs[i] - 0.075f)) < 0.04f) {
+                circle(defenderXs[i], defenderYs[i], 0.064f, 1f, 0.82f, 0.12f, false)
+            }
         }
         val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
         circle(0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)

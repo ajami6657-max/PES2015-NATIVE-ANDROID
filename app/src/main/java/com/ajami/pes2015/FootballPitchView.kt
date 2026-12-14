@@ -64,6 +64,11 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var ballY = 0f
     private var ballVx = 0f
     private var ballVy = 0f
+    // -1: user-controlled player, 0..3: teammate, -2: loose ball.
+    private var ballOwner = -1
+    private var passTarget = -1
+    private val teammateXs = floatArrayOf(-0.48f, -0.48f, -0.05f, -0.05f)
+    private val teammateYs = floatArrayOf(-0.55f, 0.55f, -0.55f, 0.55f)
     @Volatile private var shootRequested = false
     @Volatile private var passRequested = false
     @Volatile private var resetRequested = false
@@ -89,6 +94,12 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         ballY = playerY
         ballVx = 0f
         ballVy = 0f
+        ballOwner = -1
+        passTarget = -1
+        teammateXs[0] = -0.48f; teammateYs[0] = -0.55f
+        teammateXs[1] = -0.48f; teammateYs[1] = 0.55f
+        teammateXs[2] = -0.05f; teammateYs[2] = -0.55f
+        teammateXs[3] = -0.05f; teammateYs[3] = 0.55f
         inputX = 0f
         inputY = 0f
         shootRequested = false
@@ -131,6 +142,20 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
         playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
+        // Teammates make small support runs toward useful passing lanes.
+        for (i in 0 until 4) {
+            if (ballOwner == i) {
+                teammateXs[i] = (teammateXs[i] + 0.0012f).coerceAtMost(0.68f)
+                teammateYs[i] += (playerY - teammateYs[i]) * 0.002f
+            } else {
+                val laneY = if (i % 2 == 0) -0.48f else 0.48f
+                val supportX = (ballX - 0.12f + (i / 2) * 0.18f).coerceIn(-0.72f, 0.18f)
+                teammateXs[i] += (supportX - teammateXs[i]) * 0.003f
+                teammateYs[i] += (laneY - teammateYs[i]) * 0.003f
+            }
+            teammateXs[i] = teammateXs[i].coerceIn(-0.82f, 0.78f)
+            teammateYs[i] = teammateYs[i].coerceIn(-0.78f, 0.78f)
+        }
         // Lightweight opponent AI: defenders shift toward the ball while preserving their lanes.
         for (i in 0 until 5) {
             val homeY = -0.62f + i * 0.31f
@@ -145,39 +170,43 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         if (shootRequested) {
             ballVx = aimX * 0.045f
             ballVy = aimY * 0.045f
+            ballOwner = -2
+            passTarget = -1
             shootRequested = false
             passRequested = false
-        } else if (passRequested) {
-            // Aim a pass at the nearest supporting teammate.
-            val teammates = arrayOf(
-                Pair(-0.48f, -0.55f),
-                Pair(-0.48f, 0.55f),
-                Pair(-0.05f, -0.55f),
-                Pair(-0.05f, 0.55f)
-            )
-            var targetX = teammates[0].first
-            var targetY = teammates[0].second
+        } else if (passRequested && ballOwner == -1) {
+            // Pick the closest teammate as the intended receiver.
             var bestDistance = Float.MAX_VALUE
-            for (teammate in teammates) {
-                val dx = teammate.first - playerX
-                val dy = teammate.second - playerY
+            passTarget = 0
+            for (i in 0 until 4) {
+                val dx = teammateXs[i] - playerX
+                val dy = teammateYs[i] - playerY
                 val distance = dx * dx + dy * dy
                 if (distance < bestDistance) {
                     bestDistance = distance
-                    targetX = teammate.first
-                    targetY = teammate.second
+                    passTarget = i
                 }
             }
-            val passDx = targetX - ballX
-            val passDy = targetY - ballY
+            val passDx = teammateXs[passTarget] - ballX
+            val passDy = teammateYs[passTarget] - ballY
             val passLength = sqrt(passDx * passDx + passDy * passDy).coerceAtLeast(0.001f)
             ballVx = (passDx / passLength) * 0.034f
             ballVy = (passDy / passLength) * 0.034f
+            ballOwner = -2
+            passRequested = false
+        } else {
             passRequested = false
         }
-        if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.001f) {
+        if (ballOwner == -1) {
             ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
             ballY = playerY
+            ballVx = 0f
+            ballVy = 0f
+        } else if (ballOwner >= 0) {
+            ballX = (teammateXs[ballOwner] + 0.075f).coerceIn(-0.91f, 0.91f)
+            ballY = teammateYs[ballOwner]
+            ballVx = 0f
+            ballVy = 0f
         } else {
             // Opponents can block a moving ball and deflect it back into play.
             for (i in 0 until 5) {
@@ -211,6 +240,28 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 resetPositions()
                 goalListener?.invoke()
             } else {
+                // A pass becomes controlled possession when it reaches its intended receiver.
+                if (passTarget >= 0) {
+                    val dx = ballX - teammateXs[passTarget]
+                    val dy = ballY - teammateYs[passTarget]
+                    if (dx * dx + dy * dy < 0.012f) {
+                        ballOwner = passTarget
+                        passTarget = -1
+                        ballVx = 0f
+                        ballVy = 0f
+                    }
+                }
+                // The user can recover a loose ball by moving close to it.
+                if (ballOwner == -2) {
+                    val playerDx = ballX - playerX
+                    val playerDy = ballY - playerY
+                    if (playerDx * playerDx + playerDy * playerDy < 0.010f) {
+                        ballOwner = -1
+                        passTarget = -1
+                        ballVx = 0f
+                        ballVy = 0f
+                    }
+                }
                 // Keep the ball inside the touchlines when it reaches the boundary.
                 if (kotlin.math.abs(ballY) >= 0.93f) ballVy = -ballVy * 0.65f
                 ballVx *= 0.985f
@@ -240,10 +291,12 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         circle(0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
         circle(-0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
 
-        circle(-0.48f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
-        circle(-0.48f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
-        circle(-0.05f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
-        circle(-0.05f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
+        for (i in 0 until 4) {
+            circle(teammateXs[i], teammateYs[i], 0.045f, 0.12f, 0.42f, 1f, true)
+            if (ballOwner == i) {
+                circle(teammateXs[i], teammateYs[i], 0.062f, 1f, 0.92f, 0.18f, false)
+            }
+        }
 
         circle(playerX, playerY, 0.061f, 0.08f, 0.48f, 1f, true)
         circle(playerX, playerY, 0.074f, 1f, 1f, 1f, false)

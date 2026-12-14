@@ -19,6 +19,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     var onOffsideDetected: (() -> Unit)? = null
     var onFoulDetected: ((Boolean) -> Unit)? = null
     var onCardIssued: ((Boolean) -> Unit)? = null
+    var onPlayByPlay: ((String) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -27,6 +28,7 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
         pitchRenderer.offsideListener = { post { onOffsideDetected?.invoke() } }
         pitchRenderer.foulListener = { penalty -> post { onFoulDetected?.invoke(penalty) } }
         pitchRenderer.cardListener = { red -> post { onCardIssued?.invoke(red) } }
+        pitchRenderer.playByPlayListener = { line -> post { onPlayByPlay?.invoke(line) } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -103,6 +105,10 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile var offsideListener: (() -> Unit)? = null
     @Volatile var foulListener: ((Boolean) -> Unit)? = null
     @Volatile var cardListener: ((Boolean) -> Unit)? = null
+    @Volatile var playByPlayListener: ((String) -> Unit)? = null
+    private var commentaryFrameCounter = 0
+    private var lastCommentaryOwner = Int.MIN_VALUE
+    private var lastCoachCommentaryPhase = -1
 
     fun showChampionshipCelebration() { celebrationRequested = true }
     fun shoot() { shootRequested = true }
@@ -357,10 +363,53 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 }
             }
         }
+        commentaryFrameCounter += 1
+        if (commentaryFrameCounter >= 240) {
+            commentaryFrameCounter = 0
+            val owner = ballOwner
+            if (owner != lastCommentaryOwner) {
+                val line = when {
+                    owner == -1 -> "بازیکن تحت کنترل دوباره صاحب توپ شده و بازی‌سازی را آغاز می‌کند."
+                    owner >= 0 -> "هم‌تیمی صاحب توپ است؛ بازیکنان در حال باز شدن برای دریافت پاس هستند."
+                    owner == -3 -> "حریف توپ را در اختیار گرفته؛ بازیکنان میزبان باید پرس را آغاز کنند."
+                    else -> when {
+                        kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) > 0.018f -> "توپ با سرعت در حال حرکت است؛ مسیر آن به سمت ${if (ballVx >= 0f) "دروازه حریف" else "دروازه میزبان"} است."
+                        else -> "توپ در میانه جریان بازی جابه‌جا می‌شود."
+                    }
+                }
+                playByPlayListener?.invoke(line)
+                lastCommentaryOwner = owner
+            } else if (kotlin.math.abs(inputX) + kotlin.math.abs(inputY) > 0.35f) {
+                val movement = when {
+                    kotlin.math.abs(inputX) > kotlin.math.abs(inputY) && inputX > 0f -> "بازیکن صاحب توپ به سمت راست زمین حرکت می‌کند."
+                    kotlin.math.abs(inputX) > kotlin.math.abs(inputY) -> "بازیکن صاحب توپ به سمت چپ زمین تغییر مسیر می‌دهد."
+                    inputY > 0f -> "بازیکن با حرکت رو به جلو از فضای خالی استفاده می‌کند."
+                    else -> "بازیکن برای حفظ توپ به عقب و فضای امن برمی‌گردد."
+                }
+                playByPlayListener?.invoke(movement)
+            } else if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) > 0.025f) {
+                playByPlayListener?.invoke("توپ در حال حرکت است؛ بازیکنان برای رسیدن به توپ و پوشش فضا جابه‌جا می‌شوند.")
+            } else {
+                val coachPhase = (frame.toInt() / 180) % 3
+                if (coachPhase != lastCoachCommentaryPhase) {
+                    val coachLine = when (coachPhase) {
+                        0 -> "سرمربی کنار خط با دست به بازیکنان دستور می‌دهد عرض زمین را حفظ کنند."
+                        1 -> "مربی با تشویق و کف زدن بازیکنان را به ادامه حمله ترغیب می‌کند."
+                        else -> "مربی با اشاره به زمین، از بازیکنان می‌خواهد در دفاع منظم بمانند."
+                    }
+                    playByPlayListener?.invoke(coachLine)
+                    lastCoachCommentaryPhase = coachPhase
+                } else {
+                    playByPlayListener?.invoke("بازیکنان بدون توپ در حال تغییر جایگاه و ایجاد مسیر پاس هستند.")
+                }
+            }
+        }
+
         val aimLength = sqrt(inputX * inputX + inputY * inputY)
         val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
         val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
         if (shootRequested && ballOwner == -1) {
+            playByPlayListener?.invoke("بازیکن تحت کنترل شوت می‌زند؛ توپ به سمت دروازه حرکت می‌کند.")
             lastTouchByPlayer = true
             ballVx = aimX * 0.045f
             ballVy = aimY * 0.045f
@@ -375,6 +424,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             shootRequested = false
         }
         if (passRequested && ballOwner == -1) {
+            playByPlayListener?.invoke("بازیکن صاحب توپ پاس می‌دهد؛ هم‌تیمی نزدیک برای دریافت حرکت می‌کند.")
             lastTouchByPlayer = true
             // Pick the closest teammate as the intended receiver.
             var bestDistance = Float.MAX_VALUE

@@ -17,12 +17,14 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
     private val pitchRenderer = PitchRenderer()
     var onGoalScored: ((Boolean) -> Unit)? = null
     var onOffsideDetected: (() -> Unit)? = null
+    var onFoulDetected: ((Boolean) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
         setRenderer(pitchRenderer)
         pitchRenderer.goalListener = { playerScored -> post { onGoalScored?.invoke(playerScored) } }
         pitchRenderer.offsideListener = { post { onOffsideDetected?.invoke() } }
+        pitchRenderer.foulListener = { penalty -> post { onFoulDetected?.invoke(penalty) } }
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
     }
@@ -75,6 +77,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     // Stable index of the defender carrying the ball; -1 when none.
     private var opponentOwner = -1
     private var passTarget = -1
+    private var foulCooldownFrames = 0
     // Tracks which team last touched the ball for corner/goal-kick decisions.
     private var lastTouchByPlayer = true
     private val teammateXs = floatArrayOf(-0.48f, -0.48f, -0.05f, -0.05f)
@@ -86,6 +89,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     @Volatile private var tacticMode = 0
     @Volatile var goalListener: ((Boolean) -> Unit)? = null
     @Volatile var offsideListener: (() -> Unit)? = null
+    @Volatile var foulListener: ((Boolean) -> Unit)? = null
 
     fun shoot() { shootRequested = true }
     fun pass() { passRequested = true }
@@ -117,6 +121,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         ballOwner = -1
         opponentOwner = -1
         passTarget = -1
+        foulCooldownFrames = 0
         lastTouchByPlayer = true
         teammateXs[0] = -0.48f; teammateYs[0] = -0.55f
         teammateXs[1] = -0.48f; teammateYs[1] = 0.55f
@@ -158,6 +163,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glUseProgram(program)
 
+        if (foulCooldownFrames > 0) foulCooldownFrames -= 1
         if (resetRequested) {
             resetPositions()
             resetRequested = false
@@ -239,10 +245,38 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 }
             }
             if (pressingDefender >= 0) {
-                ballOwner = -3
-                lastTouchByPlayer = false
-                opponentOwner = pressingDefender
-                passTarget = -1
+                val pressureDx = defenderXs[pressingDefender] - ownerX
+                val pressureDy = defenderYs[pressingDefender] - ownerY
+                val contactDistance = pressureDx * pressureDx + pressureDy * pressureDy
+                val movingIntoContact = inputX * inputX + inputY * inputY > 0.20f
+                if (contactDistance < 0.0018f && movingIntoContact && foulCooldownFrames == 0) {
+                    // A close, high-speed challenge can be called as a foul.
+                    val penalty = ownerX >= 0.68f && kotlin.math.abs(ownerY) <= 0.43f
+                    if (penalty) {
+                        playerX = 0.66f
+                        playerY = 0f
+                        ballX = 0.79f
+                        ballY = 0f
+                    } else {
+                        playerX = ownerX.coerceIn(-0.72f, 0.72f)
+                        playerY = ownerY.coerceIn(-0.78f, 0.78f)
+                        ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
+                        ballY = playerY
+                    }
+                    ballOwner = -1
+                    opponentOwner = -1
+                    passTarget = -1
+                    ballVx = 0f
+                    ballVy = 0f
+                    lastTouchByPlayer = true
+                    foulCooldownFrames = 180
+                    foulListener?.invoke(penalty)
+                } else {
+                    ballOwner = -3
+                    lastTouchByPlayer = false
+                    opponentOwner = pressingDefender
+                    passTarget = -1
+                }
             }
         }
         val aimLength = sqrt(inputX * inputX + inputY * inputY)

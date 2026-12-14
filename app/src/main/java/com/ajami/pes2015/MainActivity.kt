@@ -286,8 +286,12 @@ class MainActivity : Activity() {
         varReviewRunnable?.let(varHandler::removeCallbacks)
         varReviewRunnable = null
         if (::pitch.isInitialized) pitch.onPause()
-        if (::commentary.isInitialized) commentary.release()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::commentary.isInitialized) commentary.release()
+        super.onDestroy()
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {

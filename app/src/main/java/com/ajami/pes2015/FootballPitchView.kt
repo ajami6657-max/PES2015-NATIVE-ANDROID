@@ -148,8 +148,31 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             shootRequested = false
             passRequested = false
         } else if (passRequested) {
-            ballVx = aimX * 0.024f
-            ballVy = aimY * 0.024f
+            // Aim a pass at the nearest supporting teammate.
+            val teammates = arrayOf(
+                Pair(-0.48f, -0.55f),
+                Pair(-0.48f, 0.55f),
+                Pair(-0.05f, -0.55f),
+                Pair(-0.05f, 0.55f)
+            )
+            var targetX = teammates[0].first
+            var targetY = teammates[0].second
+            var bestDistance = Float.MAX_VALUE
+            for (teammate in teammates) {
+                val dx = teammate.first - playerX
+                val dy = teammate.second - playerY
+                val distance = dx * dx + dy * dy
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    targetX = teammate.first
+                    targetY = teammate.second
+                }
+            }
+            val passDx = targetX - ballX
+            val passDy = targetY - ballY
+            val passLength = sqrt(passDx * passDx + passDy * passDy).coerceAtLeast(0.001f)
+            ballVx = (passDx / passLength) * 0.034f
+            ballVy = (passDy / passLength) * 0.034f
             passRequested = false
         }
         if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.001f) {

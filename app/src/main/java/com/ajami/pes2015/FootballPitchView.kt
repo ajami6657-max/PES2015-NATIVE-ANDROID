@@ -571,6 +571,10 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         rectOutline(-0.91f, -0.22f, -0.82f, 0.22f)
         rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
 
+        // Touchline managers: animated sideline figures (2D prototype placeholders).
+        drawCoach(-0.66f, -0.955f, true, frame)
+        drawCoach(0.66f, -0.955f, false, frame)
+
         for (i in 0 until 5) {
             if (defenderSentOff[i]) continue
             circle(defenderXs[i], defenderYs[i], 0.047f, 0.92f, 0.16f, 0.12f, true)
@@ -639,6 +643,27 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 rect(x, y, x + size, y + size * 1.8f, red, green, blue)
             }
         }
+    }
+
+
+    private fun drawCoach(x: Float, y: Float, home: Boolean, time: Float) {
+        val teamR = if (home) 0.08f else 0.72f
+        val teamG = if (home) 0.34f else 0.12f
+        val teamB = if (home) 0.88f else 0.10f
+        val gesture = sin(time * 2.2f + if (home) 0f else 1.4f) * 0.025f
+        rect(x - 0.025f, y - 0.085f, x - 0.004f, y - 0.025f, 0.10f, 0.12f, 0.16f)
+        rect(x + 0.004f, y - 0.085f, x + 0.025f, y - 0.025f, 0.10f, 0.12f, 0.16f)
+        rect(x - 0.033f, y - 0.092f, x - 0.002f, y - 0.078f, 0.025f, 0.025f, 0.03f)
+        rect(x + 0.002f, y - 0.092f, x + 0.033f, y - 0.078f, 0.025f, 0.025f, 0.03f)
+        rect(x - 0.045f, y - 0.025f, x + 0.045f, y + 0.075f, teamR, teamG, teamB)
+        rect(x - 0.012f, y + 0.065f, x + 0.012f, y + 0.09f, 0.72f, 0.48f, 0.34f)
+        circle(x, y + 0.125f, 0.034f, 0.72f, 0.48f, 0.34f, true)
+        rect(x - 0.034f, y + 0.139f, x + 0.034f, y + 0.16f, 0.12f, 0.075f, 0.045f)
+        line(x - 0.018f, y + 0.065f, x, y + 0.025f, x + 0.018f, y + 0.065f)
+        line(x - 0.04f, y + 0.05f, x - 0.075f, y + 0.015f, x - 0.10f, y + 0.045f + gesture)
+        line(x + 0.04f, y + 0.05f, x + 0.075f, y + 0.015f, x + 0.10f, y + 0.045f - gesture)
+        rect(x + 0.105f, y - 0.005f, x + 0.145f, y + 0.035f, 0.08f, 0.09f, 0.11f)
+        line(x + 0.11f, y + 0.028f, x + 0.14f, y + 0.028f)
     }
 
     private fun compileShader(type: Int, source: String): Int {

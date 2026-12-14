@@ -3,7 +3,6 @@ package com.ajami.pes2015
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
@@ -20,7 +19,7 @@ class TouchControlsView(
     private val knobRadius = 25f * density
     private var stickX = 0f
     private var stickY = 0f
-    private var activeStick = false
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -53,8 +52,9 @@ class TouchControlsView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val x = event.x
-        val y = event.y
+        val actionIndex = event.actionIndex.coerceIn(0, event.pointerCount - 1)
+        val x = event.getX(actionIndex)
+        val y = event.getY(actionIndex)
         val leftCenterX = radius + 24f * density
         val leftCenterY = height - radius - 28f * density
         val rightCenterX = width - radius - 30f * density
@@ -67,28 +67,45 @@ class TouchControlsView(
                     onPass()
                 } else if (hypot(x - rightCenterX, y - rightCenterY) <= radius) {
                     onKick()
-                } else if (x < width * 0.48f && y > height * 0.48f) {
-                    activeStick = true
+                } else if (activePointerId == MotionEvent.INVALID_POINTER_ID &&
+                    x < width * 0.48f && y > height * 0.48f
+                ) {
+                    activePointerId = event.getPointerId(actionIndex)
                     updateStick(x, y, leftCenterX, leftCenterY)
                 }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (activeStick) updateStick(x, y, leftCenterX, leftCenterY)
+                val pointerIndex = event.findPointerIndex(activePointerId)
+                if (pointerIndex >= 0) {
+                    updateStick(event.getX(pointerIndex), event.getY(pointerIndex), leftCenterX, leftCenterY)
+                }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
-                if (activeStick) {
-                    activeStick = false
-                    stickX = 0f
-                    stickY = 0f
-                    onMove(0f, 0f)
-                    invalidate()
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(actionIndex) == activePointerId) {
+                    resetStick()
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (event.getPointerId(actionIndex) == activePointerId ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                ) {
+                    resetStick()
                 }
                 return true
             }
         }
         return true
+    }
+
+    private fun resetStick() {
+        activePointerId = MotionEvent.INVALID_POINTER_ID
+        stickX = 0f
+        stickY = 0f
+        onMove(0f, 0f)
+        invalidate()
     }
 
     private fun updateStick(x: Float, y: Float, cx: Float, cy: Float) {

@@ -73,6 +73,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     // Stable index of the defender carrying the ball; -1 when none.
     private var opponentOwner = -1
     private var passTarget = -1
+    // Tracks which team last touched the ball for corner/goal-kick decisions.
+    private var lastTouchByPlayer = true
     private val teammateXs = floatArrayOf(-0.48f, -0.48f, -0.05f, -0.05f)
     private val teammateYs = floatArrayOf(-0.55f, 0.55f, -0.55f, 0.55f)
     @Volatile private var shootRequested = false
@@ -112,6 +114,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         ballOwner = -1
         opponentOwner = -1
         passTarget = -1
+        lastTouchByPlayer = true
         teammateXs[0] = -0.48f; teammateYs[0] = -0.55f
         teammateXs[1] = -0.48f; teammateYs[1] = 0.55f
         teammateXs[2] = -0.05f; teammateYs[2] = -0.55f
@@ -234,6 +237,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             }
             if (pressingDefender >= 0) {
                 ballOwner = -3
+                lastTouchByPlayer = false
                 opponentOwner = pressingDefender
                 passTarget = -1
             }
@@ -242,6 +246,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         val aimX = if (aimLength > 0.12f) inputX / aimLength else 1f
         val aimY = if (aimLength > 0.12f) inputY / aimLength else 0f
         if (shootRequested && ballOwner == -1) {
+            lastTouchByPlayer = true
             ballVx = aimX * 0.045f
             ballVy = aimY * 0.045f
             ballOwner = -2
@@ -254,6 +259,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             shootRequested = false
         }
         if (passRequested && ballOwner == -1) {
+            lastTouchByPlayer = true
             // Pick the closest teammate as the intended receiver.
             var bestDistance = Float.MAX_VALUE
             passTarget = 0
@@ -328,6 +334,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     // A defender controls a slow intercepted ball.
                     if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.022f) {
                         ballOwner = -3
+                        lastTouchByPlayer = false
                         opponentOwner = i
                         passTarget = -1
                         ballVx = 0f
@@ -382,8 +389,28 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     ballVy = 0f
                     restartedAtBoundary = true
                 } else if (kotlin.math.abs(rawNextX) >= 0.94f) {
-                    // End-line goal kick: the defending side restarts from its own penalty area.
-                    if (rawNextX > 0f) {
+                    val cornerY = if (rawNextY >= 0f) 0.84f else -0.84f
+                    val isRightEnd = rawNextX > 0f
+                    // If the defending side touched it last, award a corner; otherwise a goal kick.
+                    val awardPlayerCorner = isRightEnd && !lastTouchByPlayer
+                    val awardOpponentCorner = !isRightEnd && lastTouchByPlayer
+                    if (awardPlayerCorner) {
+                        playerX = 0.72f
+                        playerY = cornerY
+                        ballOwner = -1
+                        opponentOwner = -1
+                        ballX = playerX + 0.105f
+                        ballY = playerY
+                    } else if (awardOpponentCorner) {
+                        val cornerDefender = if (cornerY > 0f) 4 else 0
+                        defenderXs[cornerDefender] = -0.82f
+                        defenderYs[cornerDefender] = cornerY
+                        ballOwner = -3
+                        lastTouchByPlayer = false
+                        opponentOwner = cornerDefender
+                        ballX = defenderXs[cornerDefender] - 0.075f
+                        ballY = defenderYs[cornerDefender]
+                    } else if (isRightEnd) {
                         var nearest = 0
                         var nearestDistance = Float.MAX_VALUE
                         for (i in 0 until 5) {
@@ -398,6 +425,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                         defenderXs[nearest] = 0.72f
                         defenderYs[nearest] = rawNextY.coerceIn(-0.70f, 0.70f)
                         ballOwner = -3
+                        lastTouchByPlayer = false
                         opponentOwner = nearest
                         ballX = defenderXs[nearest] - 0.075f
                         ballY = defenderYs[nearest]

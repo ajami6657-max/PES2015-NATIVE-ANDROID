@@ -23,6 +23,7 @@ class MainActivity : Activity() {
 
     private lateinit var pitch: FootballPitchView
     private lateinit var clock: TextView
+    private var currentGamePlan = GamePlanSettings()
     private val clockHandler = Handler(Looper.getMainLooper())
     private val varHandler = Handler(Looper.getMainLooper())
     private var varReviewRunnable: Runnable? = null
@@ -159,6 +160,20 @@ class MainActivity : Activity() {
             }
         }
 
+        val gamePlan = Button(this).apply {
+            text = "Game Plan | برنامه بازی"
+            setOnClickListener {
+                GamePlanDialog.show(this@MainActivity, currentGamePlan) { updated ->
+                    currentGamePlan = updated
+                    pitch.applyGamePlan(updated)
+                    val formationName = GamePlanPresets.formations[updated.formationIndex].name
+                    varStatus.text = "برنامه بازی اعمال شد | آرایش $formationName"
+                    varStatus.visibility = android.view.View.VISIBLE
+                    varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2400L)
+                }
+            }
+        }
+
         val root = FrameLayout(this)
         root.addView(pitch, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -208,6 +223,13 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ))
+        root.addView(gamePlan, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            bottomMargin = (72f * resources.displayMetrics.density).toInt()
+        })
         setContentView(root)
     }
 

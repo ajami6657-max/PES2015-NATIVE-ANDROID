@@ -83,6 +83,15 @@ object GamePlanDialog {
             return seek
         }
 
+        heading("چیدمان ۱۱ نفره | بازیکنان را روی زمین جابه‌جا کنید")
+        val editor = GamePlanPitchEditor(context, current.customPositions).apply {
+            minimumHeight = dp(230)
+        }
+        content.addView(editor, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(250)
+        ))
+
         val formation = spinner(
             "آرایش تیم",
             GamePlanPresets.formations.map { it.name },
@@ -109,7 +118,8 @@ object GamePlanDialog {
                         supportRange = support.progress,
                         compactness = compactness.progress,
                         buildUpIndex = buildUp.selectedItemPosition,
-                        pressingIndex = pressing.selectedItemPosition
+                        pressingIndex = pressing.selectedItemPosition,
+                        customPositions = editor.result()
                     )
                 )
             }

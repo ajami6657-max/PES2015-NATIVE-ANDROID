@@ -11,7 +11,8 @@ import kotlin.math.hypot
 class TouchControlsView(
     context: Context,
     private val onMove: (Float, Float) -> Unit,
-    private val onKick: () -> Unit
+    private val onKick: () -> Unit,
+    private val onPass: () -> Unit
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
@@ -37,11 +38,17 @@ class TouchControlsView(
 
         val kickCx = width - radius - 30f * density
         val kickCy = height - radius - 30f * density
-        paint.color = 0x887B1515.toInt()
-        canvas.drawCircle(kickCx, kickCy, radius * 0.72f, paint)
+        val passCy = kickCy - radius * 1.48f
+        paint.color = 0x885B4A12.toInt()
+        canvas.drawCircle(kickCx, passCy, radius * 0.58f, paint)
         paint.color = 0xEEFFFFFF.toInt()
         paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 17f * density
+        paint.textSize = 14f * density
+        canvas.drawText("PASS", kickCx, passCy + 5f * density, paint)
+
+        paint.color = 0x887B1515.toInt()
+        canvas.drawCircle(kickCx, kickCy, radius * 0.72f, paint)
+        paint.textSize = 15f * density
         canvas.drawText("SHOOT", kickCx, kickCy + 6f * density, paint)
     }
 
@@ -52,10 +59,13 @@ class TouchControlsView(
         val leftCenterY = height - radius - 28f * density
         val rightCenterX = width - radius - 30f * density
         val rightCenterY = height - radius - 30f * density
+        val passCenterY = rightCenterY - radius * 1.48f
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                if (hypot(x - rightCenterX, y - rightCenterY) <= radius) {
+                if (hypot(x - rightCenterX, y - passCenterY) <= radius * 0.68f) {
+                    onPass()
+                } else if (hypot(x - rightCenterX, y - rightCenterY) <= radius) {
                     onKick()
                 } else if (x < width * 0.48f && y > height * 0.48f) {
                     activeStick = true

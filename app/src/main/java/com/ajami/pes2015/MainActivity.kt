@@ -3,8 +3,12 @@ package com.ajami.pes2015
 import android.app.Activity
 import android.os.Bundle
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 class MainActivity : Activity() {
 
@@ -14,10 +18,12 @@ class MainActivity : Activity() {
         }
     }
 
+    private lateinit var pitch: FootballPitchView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val pitch = FootballPitchView(this)
+        pitch = FootballPitchView(this)
         var goals = 0
         val score = TextView(this).apply {
             text = "گل: 0"
@@ -38,7 +44,7 @@ class MainActivity : Activity() {
             onPass = { pitch.pass() }
         )
         val hint = TextView(this).apply {
-            text = "نمونه اولیه فوتبال آفلاین\nحرکت: جوی‌استیک | پاس: دکمه بالایی | شوت: دکمه پایینی"
+            text = "فوتبال آفلاین | لمس: جوی‌استیک، پاس و شوت\nدسته: آنالوگ برای حرکت، A شوت، X پاس"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -65,5 +71,40 @@ class MainActivity : Activity() {
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ))
         setContentView(root)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_MOVE &&
+            event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+        ) {
+            val x = event.getAxisValue(MotionEvent.AXIS_X)
+                .takeIf { abs(it) > 0.12f } ?: 0f
+            val y = event.getAxisValue(MotionEvent.AXIS_Y)
+                .takeIf { abs(it) > 0.12f } ?: 0f
+            val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+            val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+            pitch.setControlInput(
+                (if (abs(x) > 0f) x else hatX).coerceIn(-1f, 1f),
+                (if (abs(y) > 0f) y else hatY).coerceIn(-1f, 1f)
+            )
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> {
+                    pitch.shoot()
+                    return true
+                }
+                KeyEvent.KEYCODE_BUTTON_X -> {
+                    pitch.pass()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 }

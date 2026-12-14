@@ -23,6 +23,9 @@ class FootballPitchView(context: Context) : GLSurfaceView(context) {
         isFocusable = true
     }
 
+    fun setControlInput(x: Float, y: Float) = pitchRenderer.setInput(x, y)
+    fun shoot() = pitchRenderer.shoot()
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val widthSafe = width.coerceAtLeast(1).toFloat()
         val heightSafe = height.coerceAtLeast(1).toFloat()
@@ -51,6 +54,13 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var playerX = -0.12f
     private var playerY = 0f
     private var frame = 0f
+    private var ballX = -0.015f
+    private var ballY = 0f
+    private var ballVx = 0f
+    private var ballVy = 0f
+    @Volatile private var shootRequested = false
+
+    fun shoot() { shootRequested = true }
 
     fun setInput(x: Float, y: Float) {
         inputX = x
@@ -88,6 +98,20 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
         playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
+        if (shootRequested) {
+            ballVx = 0.040f
+            ballVy = inputY * 0.018f
+            shootRequested = false
+        }
+        if (kotlin.math.abs(ballVx) + kotlin.math.abs(ballVy) < 0.001f) {
+            ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
+            ballY = playerY
+        } else {
+            ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
+            ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
+            ballVx *= 0.985f
+            ballVy *= 0.985f
+        }
         frame += 0.035f
 
         // Pitch surface and alternating grass bands.
@@ -122,8 +146,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         // User-controlled player and ball.
         circle(playerX, playerY, 0.061f, 0.08f, 0.48f, 1f, true)
         circle(playerX, playerY, 0.074f, 1f, 1f, 1f, false)
-        val ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
-        circle(ballX, playerY, 0.025f, 1f, 1f, 1f, true)
+        circle(ballX, ballY, 0.025f, 1f, 1f, 1f, true)
     }
 
     private fun compileShader(type: Int, source: String): Int {

@@ -135,7 +135,7 @@ class MainActivity : Activity() {
                 text = when (pitch.cycleTactics()) {
                     1 -> "TACTICS: ATTACKING"
                     2 -> "TACTICS: DEFENSIVE"
-                    else -> "تاکتیک: متعادل"
+                    else -> "TACTICS: BALANCED"
                 }
             }
         }

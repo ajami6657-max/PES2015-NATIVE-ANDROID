@@ -279,7 +279,11 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     ballVy = 0f
                     lastTouchByPlayer = true
                     foulCooldownFrames = 180
-                    defenderFouls[pressingDefender] += 1\n                    val redCard = defenderFouls[pressingDefender] >= 2\n                    if (redCard) defenderSentOff[pressingDefender] = true\n                    cardListener?.invoke(redCard)\n                    foulListener?.invoke(penalty)
+                    defenderFouls[pressingDefender] += 1
+                    val redCard = defenderFouls[pressingDefender] >= 2
+                    if (redCard) defenderSentOff[pressingDefender] = true
+                    cardListener?.invoke(redCard)
+                    foulListener?.invoke(penalty)
                 } else {
                     ballOwner = -3
                     lastTouchByPlayer = false

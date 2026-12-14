@@ -88,6 +88,16 @@ class MainActivity : Activity() {
             text = "تعویض بازیکن"
             setOnClickListener { pitch.switchPlayer() }
         }
+        val tactics = Button(this).apply {
+            text = "تاکتیک: متعادل"
+            setOnClickListener {
+                text = when (pitch.cycleTactics()) {
+                    1 -> "تاکتیک: هجومی"
+                    2 -> "تاکتیک: دفاعی"
+                    else -> "تاکتیک: متعادل"
+                }
+            }
+        }
 
         val root = FrameLayout(this)
         root.addView(pitch, FrameLayout.LayoutParams(
@@ -122,6 +132,11 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.END
+        ))
+        root.addView(tactics, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.START
         ))
         setContentView(root)
     }

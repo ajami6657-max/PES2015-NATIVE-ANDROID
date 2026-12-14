@@ -60,6 +60,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var playerX = -0.12f
     private var playerY = 0f
     private var frame = 0f
+    private var leftKeeperY = 0f
+    private var rightKeeperY = 0f
     private val defenderXs = FloatArray(5) { 0.40f }
     private val defenderYs = FloatArray(5) { -0.62f + it * 0.31f }
     private var ballX = -0.015f
@@ -105,6 +107,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         ballY = playerY
         ballVx = 0f
         ballVy = 0f
+        leftKeeperY = 0f
+        rightKeeperY = 0f
         ballOwner = -1
         opponentOwner = -1
         passTarget = -1
@@ -331,16 +335,27 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     }
                 }
             }
-            // Goalkeepers track the ball vertically and can save shots near either goal.
-            val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
-            for (keeperX in floatArrayOf(-0.84f, 0.84f)) {
-                val dx = ballX - keeperX
-                val dy = ballY - keeperY
-                if (dx * dx + dy * dy < 0.0048f &&
-                    kotlin.math.abs(ballVx) > 0.006f
-                ) {
-                    ballVx = -ballVx * 0.82f
-                    ballVy = (ballVy * 0.55f) + if (dy >= 0f) 0.006f else -0.006f
+            // Each goalkeeper tracks the ball independently, with bounded reaction speed.
+            val keeperTargetY = (ballY * 0.88f).coerceIn(-0.34f, 0.34f)
+            leftKeeperY += (keeperTargetY - leftKeeperY).coerceIn(-0.012f, 0.012f)
+            rightKeeperY += (keeperTargetY - rightKeeperY).coerceIn(-0.012f, 0.012f)
+            // A keeper only attempts a save when the shot is travelling toward that goal.
+            val nextBallX = ballX + ballVx
+            val nextBallY = ballY + ballVy
+            if (ballVx < 0f && nextBallX <= -0.80f) {
+                val dx = nextBallX + 0.84f
+                val dy = nextBallY - leftKeeperY
+                if (dx * dx + dy * dy < 0.0064f) {
+                    ballVx = kotlin.math.abs(ballVx) * 0.86f
+                    ballVy = (ballVy * 0.62f) + if (dy >= 0f) 0.008f else -0.008f
+                }
+            }
+            if (ballVx > 0f && nextBallX >= 0.80f) {
+                val dx = nextBallX - 0.84f
+                val dy = nextBallY - rightKeeperY
+                if (dx * dx + dy * dy < 0.0064f) {
+                    ballVx = -kotlin.math.abs(ballVx) * 0.86f
+                    ballVy = (ballVy * 0.62f) + if (dy >= 0f) 0.008f else -0.008f
                 }
             }
             ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
@@ -403,9 +418,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 circle(defenderXs[i], defenderYs[i], 0.064f, 1f, 0.82f, 0.12f, false)
             }
         }
-        val keeperY = (ballY * 0.72f).coerceIn(-0.31f, 0.31f)
-        circle(0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
-        circle(-0.84f, keeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
+        circle(0.84f, rightKeeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
+        circle(-0.84f, leftKeeperY, 0.052f, 0.98f, 0.85f, 0.12f, true)
 
         for (i in 0 until 4) {
             circle(teammateXs[i], teammateYs[i], 0.045f, 0.12f, 0.42f, 1f, true)

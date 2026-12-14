@@ -62,6 +62,18 @@ class TeamSelectionActivity : Activity() {
             }
         }
 
+        val masterLeague = Button(this).apply {
+            text = "MASTER LEAGUE"
+            textSize = 16f
+            setOnClickListener {
+                startActivity(Intent(this@TeamSelectionActivity, MasterLeagueActivity::class.java))
+            }
+        }
+        root.addView(masterLeague, LinearLayout.LayoutParams(dp(220), dp(48)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(18)
+        })
+
         val start = Button(this).apply {
             text = "KICK OFF"
             textSize = 18f

@@ -358,14 +358,63 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     ballVy = (ballVy * 0.62f) + if (dy >= 0f) 0.008f else -0.008f
                 }
             }
-            ballX = (ballX + ballVx).coerceIn(-0.94f, 0.94f)
-            ballY = (ballY + ballVy).coerceIn(-0.94f, 0.94f)
+            val rawNextX = ballX + ballVx
+            val rawNextY = ballY + ballVy
+            ballX = rawNextX.coerceIn(-0.94f, 0.94f)
+            ballY = rawNextY.coerceIn(-0.94f, 0.94f)
             val insideGoalMouth = kotlin.math.abs(ballY) <= 0.20f
-            if (insideGoalMouth && (ballX >= 0.90f || ballX <= -0.90f)) {
-                val playerScored = ballX >= 0.90f
+            if (insideGoalMouth && (rawNextX >= 0.90f || rawNextX <= -0.90f)) {
+                val playerScored = rawNextX >= 0.90f
                 resetPositions()
                 goalListener?.invoke(playerScored)
             } else {
+                var restartedAtBoundary = false
+                // Touchline restart: move the controlled player beside the ball and award possession.
+                if (kotlin.math.abs(rawNextY) >= 0.93f) {
+                    playerX = (rawNextX - 0.10f).coerceIn(-0.82f, 0.82f)
+                    playerY = if (rawNextY > 0f) 0.86f else -0.86f
+                    ballOwner = -1
+                    opponentOwner = -1
+                    passTarget = -1
+                    ballX = playerX + 0.105f
+                    ballY = playerY
+                    ballVx = 0f
+                    ballVy = 0f
+                    restartedAtBoundary = true
+                } else if (kotlin.math.abs(rawNextX) >= 0.94f) {
+                    // End-line goal kick: the defending side restarts from its own penalty area.
+                    if (rawNextX > 0f) {
+                        var nearest = 0
+                        var nearestDistance = Float.MAX_VALUE
+                        for (i in 0 until 5) {
+                            val dx = defenderXs[i] - 0.72f
+                            val dy = defenderYs[i] - rawNextY.coerceIn(-0.70f, 0.70f)
+                            val distance = dx * dx + dy * dy
+                            if (distance < nearestDistance) {
+                                nearestDistance = distance
+                                nearest = i
+                            }
+                        }
+                        defenderXs[nearest] = 0.72f
+                        defenderYs[nearest] = rawNextY.coerceIn(-0.70f, 0.70f)
+                        ballOwner = -3
+                        opponentOwner = nearest
+                        ballX = defenderXs[nearest] - 0.075f
+                        ballY = defenderYs[nearest]
+                    } else {
+                        playerX = -0.72f
+                        playerY = rawNextY.coerceIn(-0.70f, 0.70f)
+                        ballOwner = -1
+                        opponentOwner = -1
+                        ballX = playerX + 0.105f
+                        ballY = playerY
+                    }
+                    passTarget = -1
+                    ballVx = 0f
+                    ballVy = 0f
+                    restartedAtBoundary = true
+                }
+                if (!restartedAtBoundary) {
                 // A pass becomes controlled possession when it reaches its intended receiver.
                 if (passTarget >= 0) {
                     val dx = ballX - teammateXs[passTarget]
@@ -391,9 +440,9 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 // Keep the ball inside the touchlines when it reaches the boundary.
-                if (kotlin.math.abs(ballY) >= 0.93f) ballVy = -ballVy * 0.65f
                 ballVx *= 0.985f
                 ballVy *= 0.985f
+                }
             }
         }
         frame += 0.035f

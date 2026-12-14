@@ -82,6 +82,16 @@ class MainActivity : Activity() {
             varStatus.visibility = android.view.View.VISIBLE
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
         }
+        pitch.onCardIssued = { redCard ->
+            varReviewRunnable?.let(varHandler::removeCallbacks)
+            varStatus.text = if (redCard) {
+                "کارت قرمز | بازیکن حریف اخراج شد"
+            } else {
+                "کارت زرد | اخطار به بازیکن حریف"
+            }
+            varStatus.visibility = android.view.View.VISIBLE
+            varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
+        }
         pitch.onGoalScored = { playerScored ->
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = "VAR | در حال بررسی گل..."

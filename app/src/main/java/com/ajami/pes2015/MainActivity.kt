@@ -149,6 +149,16 @@ class MainActivity : Activity() {
             }
         }
 
+        val celebration = Button(this).apply {
+            text = "جشن قهرمانی"
+            setOnClickListener {
+                pitch.showChampionshipCelebration()
+                varStatus.text = "قهرمان مسابقات | جام بالای سر!"
+                varStatus.visibility = android.view.View.VISIBLE
+                varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 5000L)
+            }
+        }
+
         val root = FrameLayout(this)
         root.addView(pitch, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -192,6 +202,11 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.START
+        ))
+        root.addView(celebration, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ))
         setContentView(root)
     }

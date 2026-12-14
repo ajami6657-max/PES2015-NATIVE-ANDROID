@@ -1,0 +1,176 @@
+package com.ajami.pes2015
+
+import android.content.Context
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.view.MotionEvent
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+class FootballPitchView(context: Context) : GLSurfaceView(context) {
+    private val pitchRenderer = PitchRenderer()
+
+    init {
+        setEGLContextClientVersion(2)
+        setRenderer(pitchRenderer)
+        renderMode = RENDERMODE_CONTINUOUSLY
+        isFocusable = true
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val widthSafe = width.coerceAtLeast(1).toFloat()
+        val heightSafe = height.coerceAtLeast(1).toFloat()
+        when (event.action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                val dx = ((event.x / widthSafe) * 2f - 1f).coerceIn(-1f, 1f)
+                val dy = (1f - (event.y / heightSafe) * 2f).coerceIn(-1f, 1f)
+                pitchRenderer.setInput(dx, dy)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pitchRenderer.setInput(0f, 0f)
+                return true
+            }
+        }
+        return true
+    }
+}
+
+private class PitchRenderer : GLSurfaceView.Renderer {
+    private var program = 0
+    private var positionHandle = 0
+    private var colorHandle = 0
+    @Volatile private var inputX = 0f
+    @Volatile private var inputY = 0f
+    private var playerX = -0.12f
+    private var playerY = 0f
+    private var frame = 0f
+
+    fun setInput(x: Float, y: Float) {
+        inputX = x
+        inputY = y
+    }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES20.glClearColor(0.035f, 0.30f, 0.12f, 1f)
+        val vertexShader = """
+            attribute vec2 aPosition;
+            void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
+        """.trimIndent()
+        val fragmentShader = """
+            precision mediump float;
+            uniform vec4 uColor;
+            void main() { gl_FragColor = uColor; }
+        """.trimIndent()
+        program = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, compileShader(GLES20.GL_VERTEX_SHADER, vertexShader))
+            GLES20.glAttachShader(it, compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentShader))
+            GLES20.glLinkProgram(it)
+        }
+        positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
+        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glUseProgram(program)
+
+        playerX = (playerX + inputX * 0.0045f).coerceIn(-0.88f, 0.88f)
+        playerY = (playerY + inputY * 0.0045f).coerceIn(-0.88f, 0.88f)
+        frame += 0.035f
+
+        // Pitch surface and alternating grass bands.
+        rect(-1f, -1f, 1f, 1f, 0.035f, 0.34f, 0.13f)
+        for (i in 0 until 8) {
+            val x0 = -1f + i * 0.25f
+            rect(x0, -1f, x0 + 0.125f, 1f, 0.04f, 0.38f, 0.15f)
+        }
+
+        // White field markings.
+        line(-0.91f, -0.91f, 0.91f, -0.91f, 0.91f, 0.91f, -0.91f, 0.91f, -0.91f, -0.91f)
+        line(0f, -0.91f, 0f, 0.91f)
+        circle(0f, 0f, 0.19f, 0.9f, 0.95f, 0.9f, false)
+        rectOutline(-0.91f, -0.43f, -0.68f, 0.43f)
+        rectOutline(0.68f, -0.43f, 0.91f, 0.43f)
+        rectOutline(-0.91f, -0.22f, -0.82f, 0.22f)
+        rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
+
+        // Opponent team.
+        for (i in 0 until 5) {
+            val y = -0.62f + i * 0.31f
+            circle(0.40f + 0.08f * sin(frame + i), y, 0.047f, 0.92f, 0.16f, 0.12f, true)
+        }
+        circle(0.78f, 0f, 0.052f, 0.98f, 0.85f, 0.12f, true)
+
+        // Teammates.
+        circle(-0.48f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
+        circle(-0.48f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
+        circle(-0.05f, -0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
+        circle(-0.05f, 0.55f, 0.045f, 0.12f, 0.42f, 1f, true)
+
+        // User-controlled player and ball.
+        circle(playerX, playerY, 0.061f, 0.08f, 0.48f, 1f, true)
+        circle(playerX, playerY, 0.074f, 1f, 1f, 1f, false)
+        val ballX = (playerX + 0.105f).coerceIn(-0.91f, 0.91f)
+        circle(ballX, playerY, 0.025f, 1f, 1f, 1f, true)
+    }
+
+    private fun compileShader(type: Int, source: String): Int {
+        val shader = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(shader, source)
+        GLES20.glCompileShader(shader)
+        return shader
+    }
+
+    private fun rect(left: Float, bottom: Float, right: Float, top: Float, r: Float, g: Float, b: Float) {
+        draw(floatArrayOf(left,bottom, right,bottom, right,top, left,bottom, right,top, left,top),
+            GLES20.GL_TRIANGLES, r,g,b,1f)
+    }
+
+    private fun rectOutline(left: Float, bottom: Float, right: Float, top: Float) {
+        line(left,bottom, right,bottom, right,top, left,top, left,bottom)
+    }
+
+    private fun line(vararg points: Float) {
+        draw(points, GLES20.GL_LINE_STRIP, 0.92f,0.96f,0.90f,1f, 2.2f)
+    }
+
+    private fun circle(cx: Float, cy: Float, radius: Float, r: Float, g: Float, b: Float, filled: Boolean) {
+        val points = ArrayList<Float>()
+        if (filled) {
+            points.add(cx); points.add(cy)
+        }
+        for (i in 0..32) {
+            val a = (i * 2.0 * Math.PI / 32.0).toFloat()
+            points.add(cx + cos(a) * radius)
+            points.add(cy + sin(a) * radius)
+        }
+        if (filled) {
+            points.add(cx + radius); points.add(cy)
+        }
+        draw(points.toFloatArray(), if (filled) GLES20.GL_TRIANGLE_FAN else GLES20.GL_LINE_LOOP, r,g,b,1f, 2f)
+    }
+
+    private fun draw(points: FloatArray, mode: Int, r: Float, g: Float, b: Float, a: Float, width: Float = 1f) {
+        val buffer: FloatBuffer = ByteBuffer.allocateDirect(points.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer().put(points)
+        buffer.position(0)
+        GLES20.glEnableVertexAttribArray(positionHandle)
+        GLES20.glVertexAttribPointer(positionHandle, 2, GLES20.GL_FLOAT, false, 0, buffer)
+        GLES20.glUniform4f(colorHandle, r,g,b,a)
+        GLES20.glLineWidth(width)
+        GLES20.glDrawArrays(mode, 0, points.size / 2)
+        GLES20.glDisableVertexAttribArray(positionHandle)
+    }
+}

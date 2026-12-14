@@ -8,7 +8,8 @@ data class GamePlanSettings(
     val supportRange: Int = 5,
     val compactness: Int = 5,
     val buildUpIndex: Int = 0,
-    val pressingIndex: Int = 1
+    val pressingIndex: Int = 1,
+    val customPositions: List<Pair<Float, Float>> = emptyList()
 )
 
 data class FormationPreset(

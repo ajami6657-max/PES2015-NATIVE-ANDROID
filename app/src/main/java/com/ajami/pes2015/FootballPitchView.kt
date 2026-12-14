@@ -82,6 +82,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
     private var opponentOwner = -1
     private var passTarget = -1
     private var foulCooldownFrames = 0
+    // 0: open play, 1: free kick, 2: penalty.
+    private var setPieceType = 0
     // Tracks which team last touched the ball for corner/goal-kick decisions.
     private var lastTouchByPlayer = true
     private val teammateXs = floatArrayOf(-0.48f, -0.48f, -0.05f, -0.05f)
@@ -110,12 +112,14 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         inputY = y
     }
 
-    private fun resetPositions() {
+    private fun resetPositions(clearDiscipline: Boolean = false) {
         playerX = -0.12f
         playerY = 0f
         for (i in 0 until 5) {
-            defenderFouls[i] = 0
-            defenderSentOff[i] = false
+            if (clearDiscipline) {
+                defenderFouls[i] = 0
+                defenderSentOff[i] = false
+            }
             defenderXs[i] = 0.40f + 0.08f * sin(frame + i)
             defenderYs[i] = -0.62f + i * 0.31f
         }
@@ -129,6 +133,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         opponentOwner = -1
         passTarget = -1
         foulCooldownFrames = 0
+        setPieceType = 0
         lastTouchByPlayer = true
         teammateXs[0] = -0.48f; teammateYs[0] = -0.55f
         teammateXs[1] = -0.48f; teammateYs[1] = 0.55f
@@ -172,7 +177,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         if (foulCooldownFrames > 0) foulCooldownFrames -= 1
         if (resetRequested) {
-            resetPositions()
+            resetPositions(clearDiscipline = true)
             resetRequested = false
         }
         if (switchRequested) {
@@ -261,6 +266,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
                 if (contactDistance < 0.0018f && movingIntoContact && foulCooldownFrames == 0) {
                     // A close, high-speed challenge can be called as a foul.
                     val penalty = ownerX >= 0.68f && kotlin.math.abs(ownerY) <= 0.43f
+                    setPieceType = if (penalty) 2 else 1
                     if (penalty) {
                         playerX = 0.66f
                         playerY = 0f
@@ -304,6 +310,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             passTarget = -1
             shootRequested = false
             passRequested = false
+            setPieceType = 0
         } else if (shootRequested) {
             // Do not let a button press kick the ball when a teammate or opponent owns it.
             shootRequested = false
@@ -342,6 +349,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballVy = (passDy / passLength) * 0.034f
             ballOwner = -2
             opponentOwner = -1
+            setPieceType = 0
             passRequested = false
             }
         } else {
@@ -573,6 +581,13 @@ private class PitchRenderer : GLSurfaceView.Renderer {
 
         circle(playerX, playerY, 0.061f, 0.08f, 0.48f, 1f, true)
         circle(playerX, playerY, 0.074f, 1f, 1f, 1f, false)
+        if (setPieceType != 0) {
+            // Highlight the restart spot and give the player a clear visual cue.
+            circle(ballX, ballY, if (setPieceType == 2) 0.070f else 0.055f, 1f, 0.86f, 0.16f, false)
+            if (setPieceType == 2) {
+                circle(0.79f, 0f, 0.11f, 1f, 0.86f, 0.16f, false)
+            }
+        }
         circle(ballX, ballY, 0.025f, 1f, 1f, 1f, true)
     }
 

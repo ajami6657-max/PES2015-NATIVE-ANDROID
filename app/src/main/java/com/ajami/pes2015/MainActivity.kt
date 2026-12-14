@@ -43,12 +43,13 @@ class MainActivity : Activity() {
         var playerGoals = 0
         var opponentGoals = 0
         scoreboard = Scoreboard2027View(this).apply {
-            setTeams("تیم ما", "حریف")
+            setTeams("HOME", "AWAY")
+            setCompetition("uefa_champions")
             setScore(0, 0)
             setClock("00:00")
         }
         val varStatus = TextView(this).apply {
-            text = "VAR | در حال بررسی صحنه..."
+            text = "VAR | CHECKING INCIDENT..."
             textSize = 19f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -58,16 +59,16 @@ class MainActivity : Activity() {
         }
         pitch.onOffsideDetected = {
             varReviewRunnable?.let(varHandler::removeCallbacks)
-            varStatus.text = "VAR | آفساید تشخیص داده شد؛ ضربه آزاد غیرمستقیم"
+            varStatus.text = "VAR | OFFSIDE - INDIRECT FREE KICK"
             varStatus.visibility = android.view.View.VISIBLE
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2400L)
         }
         pitch.onFoulDetected = { penalty ->
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = if (penalty) {
-                "خطا در محوطه جریمه | پنالتی برای ما"
+                "FOUL IN THE BOX | PENALTY TO HOME"
             } else {
-                "خطا اعلام شد | ضربه آزاد برای ما"
+                "FOUL | FREE KICK TO HOME"
             }
             varStatus.visibility = android.view.View.VISIBLE
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
@@ -75,21 +76,21 @@ class MainActivity : Activity() {
         pitch.onCardIssued = { redCard ->
             varReviewRunnable?.let(varHandler::removeCallbacks)
             varStatus.text = if (redCard) {
-                "کارت قرمز | بازیکن حریف اخراج شد"
+                "RED CARD | AWAY PLAYER SENT OFF"
             } else {
-                "کارت زرد | اخطار به بازیکن حریف"
+                "YELLOW CARD | WARNING TO AWAY PLAYER"
             }
             varStatus.visibility = android.view.View.VISIBLE
             varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2600L)
         }
         pitch.onGoalScored = { playerScored ->
             varReviewRunnable?.let(varHandler::removeCallbacks)
-            varStatus.text = "VAR | در حال بررسی گل..."
+            varStatus.text = "VAR | GOAL CHECK..."
             varStatus.visibility = android.view.View.VISIBLE
             val review = Runnable {
                 if (playerScored) playerGoals += 1 else opponentGoals += 1
                 scoreboard.setScore(playerGoals, opponentGoals)
-                varStatus.text = "VAR | گل تأیید شد"
+                varStatus.text = "VAR | GOAL CONFIRMED"
                 varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 1800L)
                 varReviewRunnable = null
             }
@@ -103,7 +104,7 @@ class MainActivity : Activity() {
             onPass = { pitch.pass() }
         )
         val hint = TextView(this).apply {
-            text = "فوتبال آفلاین | لمس: جوی‌استیک، پاس و شوت\nدسته: آنالوگ برای حرکت، A شوت، X پاس"
+            text = "OFFLINE FOOTBALL | TOUCH: JOYSTICK, PASS & SHOOT\nGAMEPAD: ANALOG MOVE, A SHOOT, X PASS"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -111,7 +112,7 @@ class MainActivity : Activity() {
             setBackgroundColor(0x99000000.toInt())
         }
         val restart = Button(this).apply {
-            text = "شروع مجدد"
+            text = "RESTART MATCH"
             setOnClickListener {
                 playerGoals = 0
                 opponentGoals = 0
@@ -125,38 +126,38 @@ class MainActivity : Activity() {
             }
         }
         val switchPlayer = Button(this).apply {
-            text = "تعویض بازیکن"
+            text = "SWITCH PLAYER"
             setOnClickListener { pitch.switchPlayer() }
         }
         val tactics = Button(this).apply {
-            text = "تاکتیک: متعادل"
+            text = "TACTICS: BALANCED"
             setOnClickListener {
                 text = when (pitch.cycleTactics()) {
-                    1 -> "تاکتیک: هجومی"
-                    2 -> "تاکتیک: دفاعی"
+                    1 -> "TACTICS: ATTACKING"
+                    2 -> "TACTICS: DEFENSIVE"
                     else -> "تاکتیک: متعادل"
                 }
             }
         }
 
         val celebration = Button(this).apply {
-            text = "جشن قهرمانی"
+            text = "TROPHY CELEBRATION"
             setOnClickListener {
                 pitch.showChampionshipCelebration()
-                varStatus.text = "قهرمان مسابقات | جام بالای سر!"
+                varStatus.text = "CHAMPIONS | TROPHY LIFT!"
                 varStatus.visibility = android.view.View.VISIBLE
                 varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 5000L)
             }
         }
 
         val gamePlan = Button(this).apply {
-            text = "Game Plan | برنامه بازی"
+            text = "GAME PLAN"
             setOnClickListener {
                 GamePlanDialog.show(this@MainActivity, currentGamePlan) { updated ->
                     currentGamePlan = updated
                     pitch.applyGamePlan(updated)
                     val formationName = GamePlanPresets.formations[updated.formationIndex].name
-                    varStatus.text = "برنامه بازی اعمال شد | آرایش $formationName"
+                    varStatus.text = "GAME PLAN APPLIED | $formationName"
                     varStatus.visibility = android.view.View.VISIBLE
                     varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 2400L)
                 }

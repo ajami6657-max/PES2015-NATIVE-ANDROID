@@ -195,6 +195,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballVx = aimX * 0.045f
             ballVy = aimY * 0.045f
             ballOwner = -2
+            opponentOwner = -1
             passTarget = -1
             shootRequested = false
             passRequested = false
@@ -221,6 +222,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             ballVx = (passDx / passLength) * 0.034f
             ballVy = (passDy / passLength) * 0.034f
             ballOwner = -2
+            opponentOwner = -1
             passRequested = false
         } else {
             passRequested = false
@@ -247,6 +249,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             // The opponent takes a shot when approaching the user's penalty area.
             if (defenderXs[carrier] <= -0.66f) {
                 ballOwner = -2
+                opponentOwner = -1
                 passTarget = -1
                 ballVx = -0.041f
                 ballVy = -ballY * 0.018f

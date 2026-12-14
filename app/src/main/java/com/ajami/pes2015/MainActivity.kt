@@ -29,10 +29,15 @@ class MainActivity : Activity() {
     private val varHandler = Handler(Looper.getMainLooper())
     private var varReviewRunnable: Runnable? = null
     private var matchSeconds = 0
+    private var homeGoals = 0
+    private var awayGoals = 0
+    private var homeTeamName = "HOME"
+    private var awayTeamName = "AWAY"
     private val clockTick = object : Runnable {
         override fun run() {
             matchSeconds += 1
             scoreboard.setClock(String.format("%02d:%02d", matchSeconds / 60, matchSeconds % 60))
+            commentary.onMatchClock(matchSeconds, homeTeamName, awayTeamName, homeGoals, awayGoals)
             clockHandler.postDelayed(this, 1000L)
         }
     }
@@ -42,12 +47,12 @@ class MainActivity : Activity() {
 
         pitch = FootballPitchView(this)
         commentary = MatchCommentary(this)
-        var playerGoals = 0
-        var opponentGoals = 0
+        homeTeamName = intent.getStringExtra("home_team_name") ?: "HOME"
+        awayTeamName = intent.getStringExtra("away_team_name") ?: "AWAY"
         scoreboard = Scoreboard2027View(this).apply {
             setTeams(
-                intent.getStringExtra("home_team_name") ?: "HOME",
-                intent.getStringExtra("away_team_name") ?: "AWAY"
+                homeTeamName,
+                awayTeamName
             )
             setCompetition(
                 intent.getStringExtra("competition_id") ?: "uefa_champions",
@@ -100,8 +105,8 @@ class MainActivity : Activity() {
             varStatus.text = "VAR | GOAL CHECK..."
             varStatus.visibility = android.view.View.VISIBLE
             val review = Runnable {
-                if (playerScored) playerGoals += 1 else opponentGoals += 1
-                scoreboard.setScore(playerGoals, opponentGoals)
+                if (playerScored) homeGoals += 1 else awayGoals += 1
+                scoreboard.setScore(homeGoals, awayGoals)
                 varStatus.text = "VAR | GOAL CONFIRMED"
                 varHandler.postDelayed({ varStatus.visibility = android.view.View.GONE }, 1800L)
                 varReviewRunnable = null
@@ -148,8 +153,8 @@ class MainActivity : Activity() {
         val restart = Button(this).apply {
             text = "RESTART MATCH"
             setOnClickListener {
-                playerGoals = 0
-                opponentGoals = 0
+                homeGoals = 0
+                awayGoals = 0
                 scoreboard.setScore(0, 0)
                 matchSeconds = 0
                 scoreboard.setClock("00:00")

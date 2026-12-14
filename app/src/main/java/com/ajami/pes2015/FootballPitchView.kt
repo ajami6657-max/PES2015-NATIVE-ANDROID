@@ -114,6 +114,8 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         playerX = -0.12f
         playerY = 0f
         for (i in 0 until 5) {
+            defenderFouls[i] = 0
+            defenderSentOff[i] = false
             defenderXs[i] = 0.40f + 0.08f * sin(frame + i)
             defenderYs[i] = -0.62f + i * 0.31f
         }
@@ -228,6 +230,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         }
         // Lightweight opponent AI: defenders shift toward the ball while preserving their lanes.
         for (i in 0 until 5) {
+            if (defenderSentOff[i]) continue
             val homeY = -0.62f + i * 0.31f
             val targetX = (ballX + 0.10f).coerceIn(0.24f, 0.72f)
             val targetY = (homeY * 0.38f + ballY * 0.62f).coerceIn(-0.78f, 0.78f)
@@ -241,6 +244,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
             var pressingDefender = -1
             var closestPressure = 0.0064f
             for (i in 0 until 5) {
+                if (defenderSentOff[i]) continue
                 val dx = defenderXs[i] - ownerX
                 val dy = defenderYs[i] - ownerY
                 val distance = dx * dx + dy * dy
@@ -378,6 +382,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         } else {
             // Opponents can block a moving ball and deflect it back into play.
             for (i in 0 until 5) {
+                if (defenderSentOff[i]) continue
                 val defenderX = defenderXs[i]
                 val defenderY = defenderYs[i]
                 val dx = ballX - defenderX
@@ -546,6 +551,7 @@ private class PitchRenderer : GLSurfaceView.Renderer {
         rectOutline(0.82f, -0.22f, 0.91f, 0.22f)
 
         for (i in 0 until 5) {
+            if (defenderSentOff[i]) continue
             circle(defenderXs[i], defenderYs[i], 0.047f, 0.92f, 0.16f, 0.12f, true)
             if (ballOwner == -3 && kotlin.math.abs(ballX - (defenderXs[i] - 0.075f)) < 0.04f) {
                 circle(defenderXs[i], defenderYs[i], 0.064f, 1f, 0.82f, 0.12f, false)
